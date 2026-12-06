@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { App } from '../src/app/App';
 import userEvent from '@testing-library/user-event';
 import { database, notes } from '../src/database';
+import { localDate } from '../src/database/notes';
 
 beforeEach(async () => {
   // jsdom has no layout engine; ProseMirror asks for caret rectangles while typing.
@@ -59,4 +60,13 @@ describe('workspace', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete note' }));
     await waitFor(async () => { expect(await notes.get(note.id)).toBeUndefined(); });
   });
+  it('opens the same daily note on repeated requests', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    const title = await screen.findByRole('textbox', { name: 'Note title' });
+    expect((title as HTMLInputElement).value).toBe(localDate(new Date()));
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(async () => expect((await notes.list()).filter(note => note.kind === 'daily')).toHaveLength(1));
+  });
+
 });

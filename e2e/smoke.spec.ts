@@ -195,3 +195,26 @@ test('manifest resolves under the base and cached app works offline', async ({ p
   await expect(page.getByRole('button', { name: /Offline thought/ })).toBeVisible();
   await context.setOffline(false);
 });
+
+test('today opens a single local daily note and saves the previous note', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Pending before daily');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  const todayTitle = page.getByRole('textbox', { name: 'Note title' });
+  const date = await todayTitle.inputValue();
+  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await page.getByRole('textbox', { name: 'Note body' }).fill('A daily thought');
+  await page.getByRole('textbox', { name: 'Note title' }).focus();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue(date);
+  await expect(other.getByRole('textbox', { name: 'Note body' })).toContainText('A daily thought');
+  expect(await other.getByRole('region', { name: 'All notes', includeHidden: true }).getByRole('button', { name: date, exact: false, includeHidden: true }).count()).toBe(1);
+  await other.close();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Pending before daily/ })).toBeVisible();
+});
