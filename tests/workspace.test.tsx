@@ -101,4 +101,16 @@ describe('workspace', () => {
     expect((await notes.get(original.id))?.note.title).toBe('Other tab wins');
   });
 
+  it('offers a non-destructive regular-note recovery when daily dates conflict', async () => {
+    const daily = await notes.getOrCreateDaily('2026-12-06');
+    await notes.trash(daily.id, daily.rev);
+    await notes.getOrCreateDaily('2026-12-06');
+    render(<App />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore as regular note' }));
+    await waitFor(async () => expect((await notes.get(daily.id))?.note.kind).toBe('note'));
+    expect(await notes.list()).toHaveLength(2);
+  });
+
 });

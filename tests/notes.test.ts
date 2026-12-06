@@ -44,9 +44,14 @@ describe('notes repository', () => {
   it('prevents restoring a daily when a new daily already exists', async () => {
     const original = await notes.getOrCreateDaily('2026-12-06');
     await notes.trash(original.id, original.rev);
-    await notes.getOrCreateDaily('2026-12-06');
+    const replacement = await notes.getOrCreateDaily('2026-12-06');
     await expect(notes.restore(original.id, original.rev + 1)).rejects.toThrow('already exists');
     expect((await notes.get(original.id))?.note.deletedAt).not.toBeNull();
+    const recovered = await notes.restore(original.id, original.rev + 1, 'regular');
+    expect(recovered.kind).toBe('note');
+    expect(recovered.dailyDate).toBeNull();
+    expect(recovered.activeDailyDate).toBeUndefined();
+    expect((await notes.get(replacement.id))?.note.kind).toBe('daily');
   });
   it('snapshots the current document before restoring a version', async () => {
     const original = await notes.create('Initial');

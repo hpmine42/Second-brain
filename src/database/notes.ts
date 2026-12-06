@@ -3,6 +3,9 @@ import { BrainDatabase, type Note, type NoteBody, type NoteVersion } from './sch
 export class RevisionConflict extends Error {
   constructor() { super('This note changed in another window. Your draft has not been saved.'); this.name = 'RevisionConflict'; }
 }
+export class DailyDateConflict extends Error {
+  constructor() { super('An active daily note already exists for this date.'); this.name = 'DailyDateConflict'; }
+}
 export class NoteUnavailable extends Error {
   constructor() { super('This note no longer exists or is in the trash.'); this.name = 'NoteUnavailable'; }
 }
@@ -98,15 +101,14 @@ export class NotesRepository {
     });
   }
 
-  async restore(id: string, expectedRev: number): Promise<Note> {
+  async restore(id: string, expectedRev: number, mode: 'original' | 'regular' = 'original'): Promise<Note> {
     return this.db.transaction('rw', this.db.notes, async () => {
       const note = await this.db.notes.get(id);
       if (!note || note.deletedAt === null) throw new NoteUnavailable();
       if (note.rev !== expectedRev) throw new RevisionConflict();
-      if (note.kind === 'daily' && note.dailyDate && await this.db.notes.where('activeDailyDate').equals(note.dailyDate).first()) {
-        throw new Error('An active daily note already exists for this date.');
-      }
-      const restored: Note = { ...note, deletedAt: null, updatedAt: Date.now(), rev: note.rev + 1 };
+      if (mode === 'regular' && note.kind !== 'daily') throw new Error('Only daily notes can be converted.');
+      if (mode === 'original' && note.kind === 'daily' && note.dailyDate && await this.db.notes.where('activeDailyDate').equals(note.dailyDate).first()) throw new DailyDateConflict();
+      const restored: Note = { ...note, ...(mode === 'regular' ? { kind: 'note' as const, dailyDate: null } : {}), deletedAt: null, updatedAt: Date.now(), rev: note.rev + 1 };
       if (restored.kind === 'daily' && restored.dailyDate) restored.activeDailyDate = restored.dailyDate;
       await this.db.notes.put(restored);
       return restored;

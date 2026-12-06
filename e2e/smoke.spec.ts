@@ -241,3 +241,24 @@ test('history restores a snapshot only after confirmation and preserves the prev
   await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Before history restore');
   await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Keep this content');
 });
+
+test('a trashed daily date collision can be recovered as a regular note', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Original daily');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('Old daily contents');
+  await page.getByRole('button', { name: 'Move note to trash' }).click();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Replacement daily');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'active daily note already exists' })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore as regular note' }).click();
+  await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Replacement daily/ })).toBeVisible();
+  await list.getByRole('button', { name: /Original daily/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Old daily contents');
+});

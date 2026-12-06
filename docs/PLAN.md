@@ -48,7 +48,7 @@ M9 has begun but is not complete. Production builds generate a subpath-scoped Wo
 
 ## Daily-note checkpoint
 
-The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored while its date is occupied. Date navigation, a daily calendar, inbox and capture workflows remain unimplemented; M7 is still open.
+The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. Date navigation, a daily calendar, inbox and capture workflows remain unimplemented; M7 is still open.
 
 ## History checkpoint
 
