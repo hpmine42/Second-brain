@@ -26,6 +26,20 @@ describe('backup', () => {
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
   });
+  it('round-trips favorites in v2 and accepts old v1 backups', async () => {
+    const repository = new NotesRepository(source);
+    const note = await repository.create('Starred');
+    await repository.toggleFavorite(note.id);
+    const current = await new BackupRepository(source).export('system');
+    expect(current.formatVersion).toBe(2);
+    await new BackupRepository(destination).importCopies(current);
+    expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
+    const legacyNotes = current.notes.map(item => { const old = { ...item }; if ('favorite' in old) delete old.favorite; return old; });
+    const legacy = { ...current, formatVersion: 1, notes: legacyNotes };
+    expect(parseBackup(JSON.stringify(legacy)).formatVersion).toBe(1);
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 1 }))).toThrow();
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 999 }))).toThrow();
+  });
   it('preserves existing notes by importing colliding IDs as copies', async () => {
     const sourceNotes = new NotesRepository(source);
     const note = await sourceNotes.create('Original');

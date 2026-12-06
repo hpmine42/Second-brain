@@ -60,6 +60,17 @@ export class NotesRepository {
     return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null);
   }
 
+  /** Favorite is independent of document revisions: concurrent edits retain this metadata. */
+  async toggleFavorite(id: string): Promise<Note> {
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...note, favorite: !note.favorite };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
   async listVersions(id: string): Promise<NoteVersion[]> {
     return (await this.db.versions.where('noteId').equals(id).toArray()).sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
   }

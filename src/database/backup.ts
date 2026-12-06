@@ -13,17 +13,22 @@ const id = z.string().uuid();
 const time = z.number().int().nonnegative().safe();
 const title = z.string().max(100_000);
 const text = z.string().max(5_000_000);
-const noteSchema = z.object({ id, title, excerpt: z.string().max(180), kind: z.enum(['note', 'daily']), dailyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), activeDailyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), createdAt: time, updatedAt: time, deletedAt: time.nullable(), rev: z.number().int().positive().safe() }).strict();
+const noteV1Schema = z.object({ id, title, excerpt: z.string().max(180), kind: z.enum(['note', 'daily']), dailyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), activeDailyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), createdAt: time, updatedAt: time, deletedAt: time.nullable(), rev: z.number().int().positive().safe() }).strict();
+const noteV2Schema = noteV1Schema.extend({ favorite: z.boolean().optional() });
 const bodySchema = z.object({ noteId: id, content: z.unknown(), plainText: text, contentVersion: z.literal(1) }).strict();
 const versionSchema = z.object({ id, noteId: id, title, content: z.unknown(), plainText: text, createdAt: time, reason: z.enum(['edit', 'trash', 'restore']) }).strict();
 const settingsSchema = z.object({ spellcheck: z.boolean() }).strict();
-const backupSchema = z.object({
-  format: z.literal('second-brain-backup'), formatVersion: z.literal(1), schemaVersion: z.literal(2), appVersion: z.string().max(50), exportedAt: time,
+const backupFields = {
+  format: z.literal('second-brain-backup'), schemaVersion: z.literal(2), appVersion: z.string().max(50), exportedAt: time,
   counts: z.object({ notes: z.number().int().nonnegative(), bodies: z.number().int().nonnegative(), versions: z.number().int().nonnegative() }).strict(),
-  notes: z.array(noteSchema).max(20_000), bodies: z.array(bodySchema).max(20_000), versions: z.array(versionSchema).max(200_000),
+  bodies: z.array(bodySchema).max(20_000), versions: z.array(versionSchema).max(200_000),
   settings: settingsSchema, theme: z.enum(['system', 'light', 'dark']),
   meta: z.array(z.object({ key: z.string().min(1).max(200), value: z.union([z.string().max(10_000), z.number().finite()]) }).strict()).max(1000),
-}).strict();
+};
+const backupSchema = z.discriminatedUnion('formatVersion', [
+  z.object({ ...backupFields, formatVersion: z.literal(1), notes: z.array(noteV1Schema).max(20_000) }).strict(),
+  z.object({ ...backupFields, formatVersion: z.literal(2), notes: z.array(noteV2Schema).max(20_000) }).strict(),
+]);
 type ParsedBackup = z.infer<typeof backupSchema>;
 export type Backup = Omit<ParsedBackup, 'bodies' | 'versions'> & { bodies: NoteBody[]; versions: NoteVersion[] };
 const documentSchema = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit]);
@@ -111,7 +116,7 @@ export class BackupRepository {
       const [notes, bodies, versions, preference, meta] = await Promise.all([this.db.notes.toArray(), this.db.noteBodies.toArray(), this.db.versions.toArray(), this.db.settings.get('preferences'), this.db.meta.toArray()]);
       const settings = settingsSchema.safeParse(preference?.value ?? { spellcheck: true });
       if (!settings.success) throw new Error('Settings are invalid; fix them before exporting.');
-      const backup = { format: 'second-brain-backup', formatVersion: 1, schemaVersion: 2, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length }, notes, bodies, versions, settings: settings.data, theme, meta };
+      const backup = { format: 'second-brain-backup', formatVersion: 2, schemaVersion: 2, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length }, notes, bodies, versions, settings: settings.data, theme, meta };
       // Check our own output too: a damaged local database should not yield an apparently valid backup.
       return parseBackup(JSON.stringify(backup));
     });
@@ -134,8 +139,8 @@ export class BackupRepository {
         const newId = collision ? crypto.randomUUID() : item.id;
         if (collision) copied++;
         mapping.set(item.id, newId);
-        const { activeDailyDate, ...rest } = item;
-        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }) };
+        const { activeDailyDate, favorite, ...rest } = item as typeof item & { favorite?: boolean | undefined };
+        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }), ...(favorite === undefined ? {} : { favorite }) };
         if (note.activeDailyDate && await this.db.notes.where('activeDailyDate').equals(note.activeDailyDate).first()) {
           note = { ...note, kind: 'note', dailyDate: null };
           delete note.activeDailyDate;

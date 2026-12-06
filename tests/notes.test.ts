@@ -73,6 +73,21 @@ describe('notes repository', () => {
     expect((await notes.get(note.id))?.note.title).toBe('Other tab');
     expect(await notes.listVersions(note.id)).toEqual(before);
   });
+  it('keeps a favorite change when an editor save happens concurrently', async () => {
+    const note = await notes.create('Concurrent');
+    await Promise.all([
+      notes.toggleFavorite(note.id),
+      notes.save(note.id, note.rev, 'Edited', { type: 'doc' }, 'Body'),
+    ]);
+    const updated = await notes.get(note.id);
+    expect(updated?.note.title).toBe('Edited');
+    expect(updated?.note.favorite).toBe(true);
+    expect(updated?.body.plainText).toBe('Body');
+    await notes.trash(note.id, updated!.note.rev);
+    await expect(notes.toggleFavorite(note.id)).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.restore(note.id, updated!.note.rev + 1);
+    expect((await notes.get(note.id))?.note.favorite).toBe(true);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

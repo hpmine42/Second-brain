@@ -113,4 +113,19 @@ describe('workspace', () => {
     expect(await notes.list()).toHaveLength(2);
   });
 
+  it('stars and filters saved notes without hiding other notes permanently', async () => {
+    await notes.create('Ordinary');
+    await notes.create('Special');
+    render(<App />);
+    const list = await screen.findByRole('region', { name: 'All notes' });
+    fireEvent.click(await within(list).findByRole('button', { name: /Special/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+    await screen.findByRole('button', { name: 'Remove from favorites' });
+    fireEvent.click(within(list).getByRole('button', { name: 'Show favorites' }));
+    expect(within(list).getByRole('button', { name: /Special/ })).toBeTruthy();
+    expect(within(list).queryByRole('button', { name: /Ordinary/ })).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: 'Showing favorites' }));
+    expect(within(list).getByRole('button', { name: /Ordinary/ })).toBeTruthy();
+  });
+
 });

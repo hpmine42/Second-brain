@@ -287,3 +287,33 @@ test('history refuses to replace a newer edit from another tab', async ({ page, 
   await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Other tab wins');
   await other.close();
 });
+
+test('favorites persist, filter locally, and follow another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('A favorite');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await page.getByRole('button', { name: 'Add to favorites' }).click();
+  await expect(page.getByRole('button', { name: 'Remove from favorites' })).toHaveAttribute('aria-pressed', 'true');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Not a favorite');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Show favorites' }).click();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /A favorite/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /Not a favorite/ })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Show favorites' }).click();
+  await list.getByRole('button', { name: /A favorite/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove from favorites' })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /A favorite/ }).click();
+  await other.getByRole('button', { name: 'Remove from favorites' }).click();
+  await expect(page.getByRole('button', { name: 'Add to favorites' })).toBeVisible();
+  await other.close();
+});

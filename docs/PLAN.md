@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
-- [ ] M5 — collections, tags, pins, favorites and bulk organization.
+- [ ] M5 — **partial:** favorites and a local favorites filter; collections, tags, pins and bulk organization remain.
 - [ ] M6 — internal links, backlinks, related notes and graph.
 - [ ] M7 — **partial:** search, capture, daily notes and dashboard.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -53,3 +53,7 @@ The All notes header now opens or creates today's local-calendar note, reusing t
 ## History checkpoint
 
 The editor now exposes saved snapshots, a plain-text preview and explicit restore confirmation. Before opening history the current draft is flushed; restoring checks the same revision seen on opening and atomically snapshots the previous saved note before replacement. Changes from another tab cause restore to be refused. Snapshots are periodic rather than a record of every keystroke; the normal edit path prunes older snapshots, while trash/restore snapshots can temporarily exceed the nominal 50. History is local to this browser, is deleted with permanent deletion, and is not a substitute for an external backup. M8 remains partial: recovery, complete import/restore and broader durability checks are still needed.
+
+## Favorites checkpoint
+
+Notes can be starred in the editor and filtered in All notes. Favorite metadata is stored with each note and survives trash/restore, reload, cross-tab updates and backup import/export. Favorite changes are transactional and independent of content revisions, so a concurrent content save preserves the flag. Backup format v2 stores the optional flag; v1 backups remain importable, while older app builds cannot read v2 exports. No database migration is required for this optional field. M5 remains incomplete; tags, collections, pins and bulk actions are not yet present.

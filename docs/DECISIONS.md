@@ -59,3 +59,7 @@
 ## 008 — Offline shell and controlled updates (partial M9)
 
 Use Vite PWA/Workbox production precaching scoped to the configured base path, including lazy chunks and local fonts/icons; no runtime third-party caches. Do not auto-reload on service-worker activation: another tab can activate a new worker while this tab has an unsaved draft. Each tab instead asks the user to save and reload, freezes interaction while flushing its editor, and refuses reload if that flush fails. Other old tabs may lose access to old lazy assets after cache cleanup and should update while online. This does not coordinate drafts between tabs beyond existing optimistic revisions and conflict UI. Node build-time `glob` is overridden to v15 because Workbox's glob v11 currently has moderate audit advisories; build and browser tests exercise the override, and it should be revisited when Workbox updates its own dependency.
+
+## 009 — Favorites and backup format v2
+
+Favorite is optional metadata on the existing note record (absent means false), so old IndexedDB records need no migration. Transactional toggles do not increment the content revision; content saves read and preserve the latest metadata in the same transaction. The live query remains the source of truth. Backup format v2 includes favorites, while strictly validated v1 exports remain readable. Older builds reject v2 rather than silently dropping the new field. This does not implement collections, tags, pins or bulk actions.

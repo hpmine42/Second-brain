@@ -13,6 +13,8 @@ export interface Note {
   updatedAt: number;
   deletedAt: number | null;
   rev: number;
+  /** Absent on older records and equivalent to false. */
+  favorite?: boolean;
 }
 export interface NoteBody {
   noteId: string;
