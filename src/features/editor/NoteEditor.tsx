@@ -2,7 +2,10 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { liveQuery } from 'dexie';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { Bold, Italic, List, ListOrdered, Heading2, Quote, Undo2, Redo2, Trash2, ArrowLeft } from 'lucide-react';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
+import { TableKit } from '@tiptap/extension-table';
+import { Bold, Italic, List, ListOrdered, Heading2, Quote, Undo2, Redo2, Trash2, ArrowLeft, ListChecks, Table2, Code2 } from 'lucide-react';
 import { notes } from '../../database';
 import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
@@ -23,7 +26,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     (state, error) => { setSaveState(state); setFailure(error ?? null); },
   ));
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { renderWrapper: true } })],
     content: record.body.content as JSONContent,
     editorProps: { attributes: { 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } },
     onTransaction: () => setToolbarVersion(version => version + 1),
@@ -71,6 +74,9 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     { label: 'Bullet list', icon: List, action: () => editor.chain().focus().toggleBulletList().run(), active: editor.isActive('bulletList') },
     { label: 'Numbered list', icon: ListOrdered, action: () => editor.chain().focus().toggleOrderedList().run(), active: editor.isActive('orderedList') },
     { label: 'Quote', icon: Quote, action: () => editor.chain().focus().toggleBlockquote().run(), active: editor.isActive('blockquote') },
+    { label: 'Checklist', icon: ListChecks, action: () => editor.chain().focus().toggleTaskList().run(), active: editor.isActive('taskList') },
+    { label: 'Code block', icon: Code2, action: () => editor.chain().focus().toggleCodeBlock().run(), active: editor.isActive('codeBlock') },
+    { label: 'Insert table', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), active: false },
     { label: 'Undo', icon: Undo2, action: () => editor.chain().focus().undo().run(), active: false },
     { label: 'Redo', icon: Redo2, action: () => editor.chain().focus().redo().run(), active: false },
   ] : [];
@@ -80,6 +86,9 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
     <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
+      {editor?.isActive('table') && <div className="table-toolbar" role="toolbar" aria-label="Table actions">
+        <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
+      </div>}
       <div onBlur={() => void controller.flush()}><EditorContent editor={editor}/></div>
     </div>
   </section>;

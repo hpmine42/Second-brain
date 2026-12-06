@@ -2,7 +2,7 @@
 
 > **Early development — not usable as a personal knowledge base.** This branch contains an early working note editor, not the finished product. Backups and recovery do not exist yet; do not use it for irreplaceable information or deploy it. See [the living plan](docs/PLAN.md).
 
-The intended product is a local-first personal knowledge base. No account or backend is planned. The early workspace can create, edit and autosave simple rich-text notes, move them to trash and restore them, and change theme and spellcheck settings. Core flows have component tests and Chromium browser tests; WebKit and real devices have not yet been verified. Backup, PWA/offline installation, search, and most requested features are **not implemented**.
+The intended product is a local-first personal knowledge base. No account or backend is planned. The early workspace can create, edit and autosave simple rich-text notes, move them to trash and restore them, and change theme and spellcheck settings. Core flows have component tests and browser tests including WebKit emulation in CI; real devices have not been verified. Backup, PWA/offline installation, search, and most requested features are **not implemented**.
 
 ## Development
 

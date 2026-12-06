@@ -104,3 +104,27 @@ test('a stale draft can be saved as a copy without overwriting the other tab', a
   await expect(other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /First version/ })).toBeVisible();
   await other.close();
 });
+
+test('checklists and tables can be edited and survive reload', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Structured note');
+  await page.getByRole('textbox', { name: 'Note body' }).focus();
+  await page.getByRole('button', { name: 'Checklist', exact: true }).click();
+  await page.keyboard.type('A task');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('textbox', { name: 'Note body' }).focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Insert table' }).click();
+  await expect(page.locator('.note-prose table')).toBeVisible();
+  await page.getByRole('button', { name: 'Add row', exact: true }).click();
+  await expect(page.locator('.note-prose table tr')).toHaveCount(4);
+  await page.getByRole('textbox', { name: 'Note title' }).focus();
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await page.reload();
+  await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Structured note/ }).click();
+  await expect(page.locator('.note-prose table tr')).toHaveCount(4);
+  await expect(page.locator('.note-prose input[type=checkbox]')).toBeChecked();
+});
