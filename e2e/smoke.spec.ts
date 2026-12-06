@@ -57,3 +57,50 @@ test('permanent deletion requires confirmation', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
   await expect(page.getByText('Disposable note')).toHaveCount(0);
 });
+
+test('a clean editor follows changes from another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  const firstTitle = page.getByRole('textbox', { name: 'Note title' });
+  await firstTitle.fill('Shared thought');
+  await firstTitle.blur();
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Shared thought/ }).click();
+  await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Shared thought');
+  await firstTitle.fill('Updated in first tab');
+  await firstTitle.blur();
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Updated in first tab');
+  await other.close();
+});
+
+test('a stale draft can be saved as a copy without overwriting the other tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  const firstTitle = page.getByRole('textbox', { name: 'Note title' });
+  await firstTitle.fill('Original');
+  await firstTitle.blur();
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Original/ }).click();
+  const secondTitle = other.getByRole('textbox', { name: 'Note title' });
+  await expect(secondTitle).toHaveValue('Original');
+  // Change the background draft without blurring it, then commit the other tab first.
+  await secondTitle.evaluate(element => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(element, 'Second draft');
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await firstTitle.fill('First version');
+  await firstTitle.blur();
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(other.getByRole('alert').filter({ hasText: 'changed in another window' })).toBeVisible();
+  await other.getByRole('button', { name: 'Save draft as a new note' }).click();
+  await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Second draft');
+  await other.getByRole('button', { name: 'All notes', exact: true }).or(other.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  await expect(other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /First version/ })).toBeVisible();
+  await other.close();
+});

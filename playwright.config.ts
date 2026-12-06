@@ -5,7 +5,7 @@ const chromiumOptions = executable ? { executablePath: executable } : {};
 export default defineConfig({
   testDir: './e2e',
   use: { baseURL: `http://127.0.0.1:4173${base}`, trace: 'retain-on-failure' },
-  webServer: { command: 'npm run preview -- --port 4173', url: `http://127.0.0.1:4173${base}`, reuseExistingServer: !process.env.CI },
+  webServer: { command: 'npm run preview -- --port 4173', env: { BASE_PATH: base }, url: `http://127.0.0.1:4173${base}`, reuseExistingServer: !process.env.CI },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: chromiumOptions } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'], launchOptions: chromiumOptions } },
