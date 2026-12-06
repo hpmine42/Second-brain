@@ -48,7 +48,7 @@ M9 has begun but is not complete. Production builds generate a subpath-scoped Wo
 
 ## Daily-note checkpoint
 
-The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. Date navigation, a daily calendar, inbox and capture workflows remain unimplemented; M7 is still open.
+The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. Date navigation, a daily calendar and a dedicated inbox remain unimplemented; M7 is still open.
 
 ## History checkpoint
 
@@ -57,3 +57,7 @@ The editor now exposes saved snapshots, a plain-text preview and explicit restor
 ## Favorites checkpoint
 
 Notes can be starred in the editor and filtered in All notes. Favorite metadata is stored with each note and survives trash/restore, reload, cross-tab updates and backup import/export. Favorite changes are transactional and independent of content revisions, so a concurrent content save preserves the flag. Backup format v2 stores the optional flag; v1 backups remain importable, while older app builds cannot read v2 exports. No database migration is required for this optional field. M5 remains incomplete; tags, collections, pins and bulk actions are not yet present.
+
+## Quick capture checkpoint
+
+All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. There is no dedicated inbox, background capture, sharing extension or persistent unsaved draft. M7 remains open.

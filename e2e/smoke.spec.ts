@@ -317,3 +317,27 @@ test('favorites persist, filter locally, and follow another tab', async ({ page,
   await expect(page.getByRole('button', { name: 'Add to favorites' })).toBeVisible();
   await other.close();
 });
+
+test('quick capture protects a draft from accidental discard and saves a note', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Previous note');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Title (optional)').fill('Captured idea');
+  await dialog.getByLabel('Text', { exact: true }).fill('First line\nSecond line');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Discard this unsaved capture');
+  await dialog.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(dialog.getByLabel('Text', { exact: true })).toHaveValue('First line\nSecond line');
+  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Captured idea');
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Second line');
+  await page.reload();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Previous note/ })).toBeVisible();
+  await list.getByRole('button', { name: /Captured idea/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('First line');
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Second line');
+});

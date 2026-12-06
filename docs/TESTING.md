@@ -34,4 +34,8 @@ Daily date-collision recovery is covered by repository/component tests and deskt
 
 ## Favorites checkpoint
 
-Repository tests cover concurrent favorite and content updates and trash/restore. Backup tests check v2 round-trip, v1 compatibility, and rejection of an incompatible v1 file carrying v2-only fields. Component and desktop/mobile Chromium browser tests exercise starring, filtering, reload and cross-tab changes. CI for this checkpoint is pending; physical devices and comprehensive accessibility review remain unverified.
+Repository tests cover concurrent favorite and content updates and trash/restore. Backup tests check v2 round-trip, v1 compatibility, and rejection of an incompatible v1 file carrying v2-only fields. Component and desktop/mobile Chromium browser tests exercise starring, filtering, reload and cross-tab changes. GitHub Actions push run 47687812854 passed all four browser projects including WebKit emulation; physical devices and comprehensive accessibility review remain unverified.
+
+## Quick capture checkpoint
+
+Component tests exercise confirmation before discard, multiline persistence, and retaining text after a simulated storage failure. The Playwright scenario verifies the same save/cancel flow and prior-note preservation in desktop/mobile Chromium. Browser termination, pagehide behavior, physical mobile devices and a dedicated inbox are not verified or implemented. CI for this checkpoint is pending.

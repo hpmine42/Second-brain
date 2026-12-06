@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '../src/app/App';
 import userEvent from '@testing-library/user-event';
@@ -126,6 +126,36 @@ describe('workspace', () => {
     expect(within(list).queryByRole('button', { name: /Ordinary/ })).toBeNull();
     fireEvent.click(within(list).getByRole('button', { name: 'Showing favorites' }));
     expect(within(list).getByRole('button', { name: /Ordinary/ })).toBeTruthy();
+  });
+
+  it('captures a note and requires confirmation to discard typed text', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick capture' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Title (optional)'), { target: { value: 'Captured title' } });
+    fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'First line\nSecond line' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain('Discard this unsaved capture');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep writing' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+    await waitFor(async () => {
+      const note = (await notes.list())[0]!;
+      expect(note.title).toBe('Captured title');
+      expect((await notes.get(note.id))?.body.plainText).toBe('First line\nSecond line');
+    });
+  });
+  it('retains capture text after a storage failure', async () => {
+    const failure = vi.spyOn(notes, 'createFromDraft').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Quick capture' }));
+      const dialog = await screen.findByRole('dialog');
+      const text = within(dialog).getByLabelText('Text') as HTMLTextAreaElement;
+      fireEvent.change(text, { target: { value: 'Keep this draft' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+      expect((await within(dialog).findByRole('alert')).textContent).toContain('Your text is still here');
+      expect(text.value).toBe('Keep this draft');
+    } finally { failure.mockRestore(); }
   });
 
 });
