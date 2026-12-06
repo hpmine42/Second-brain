@@ -2,8 +2,8 @@ import { forwardRef, useEffect, useState } from 'react';
 import { notes } from '../../database';
 import type { Note, NoteBody } from '../../database/schema';
 import { NoteEditor, type EditorHandle } from './NoteEditor';
-interface Props { id: string; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; }
-export const NoteLoader = forwardRef<EditorHandle, Props>(function NoteLoader({ id, spellcheck, onClose, onTrashed, onCopy }, ref) {
+interface Props { id: string; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; runGuarded: (action: () => Promise<void> | void, skipFlush?: boolean) => Promise<boolean>; }
+export const NoteLoader = forwardRef<EditorHandle, Props>(function NoteLoader({ id, spellcheck, onClose, onTrashed, onCopy, runGuarded }, ref) {
   const [record, setRecord] = useState<{ note: Note; body: NoteBody } | null | undefined>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -14,5 +14,5 @@ export const NoteLoader = forwardRef<EditorHandle, Props>(function NoteLoader({ 
   if (error) return <div className="detail-empty" role="alert">Could not open this note from local storage.</div>;
   if (record === undefined) return <div className="detail-empty">Opening note…</div>;
   if (!record || record.note.deletedAt !== null) return <div className="detail-empty"><h2>Note not found</h2><p>It may have been deleted in another window.</p><button className="button secondary" onClick={onClose}>Back to notes</button></div>;
-  return <NoteEditor ref={ref} record={record} spellcheck={spellcheck} onClose={onClose} onTrashed={onTrashed} onCopy={onCopy}/>;
+  return <NoteEditor ref={ref} record={record} spellcheck={spellcheck} onClose={onClose} onTrashed={onTrashed} onCopy={onCopy} runGuarded={runGuarded}/>;
 });

@@ -158,4 +158,80 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('opens a specific daily date repeatedly without creating duplicates', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2024-02-29' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('2024-02-29'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2024-02-29' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    await waitFor(async () => expect((await notes.list()).filter(note => note.dailyDate === '2024-02-29')).toHaveLength(1));
+  });
+  it('keeps the daily picker open when no valid date is provided', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain('valid date');
+    expect(await notes.list()).toHaveLength(0);
+  });
+
+  it('retains the chosen date when opening fails', async () => {
+    const failure = vi.spyOn(notes, 'getOrCreateDaily').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+      const dialog = await screen.findByRole('dialog');
+      const input = within(dialog).getByLabelText('Date') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: '2024-02-29' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+      expect((await within(dialog).findByRole('alert')).textContent).toContain('Could not open');
+      expect(input.value).toBe('2024-02-29');
+    } finally { failure.mockRestore(); }
+  });
+
+  it('locks the old editor while a new note is being created', async () => {
+    const original = await notes.create('Old note');
+    let unblock!: () => void;
+    let announce!: () => void;
+    const blocked = new Promise<void>(resolve => { unblock = resolve; });
+    const started = new Promise<void>(resolve => { announce = resolve; });
+    const createOriginal = notes.create.bind(notes);
+    const spy = vi.spyOn(notes, 'create').mockImplementation(async () => { announce(); await blocked; return createOriginal(); });
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Old note/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Pending old edit' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
+      await started;
+      expect(document.querySelector('.workspace')?.hasAttribute('inert')).toBe(true);
+      expect((await notes.get(original.id))?.note.title).toBe('Pending old edit');
+      unblock();
+      await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe(''));
+      expect((await notes.list())).toHaveLength(2);
+    } finally { unblock(); spy.mockRestore(); }
+  });
+
+  it('unlocks the editor and retains the saved draft if new-note creation fails', async () => {
+    const original = await notes.create('Before');
+    const spy = vi.spyOn(notes, 'create').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Before/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Saved before error' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Could not create a note');
+      expect(document.querySelector('.workspace')?.hasAttribute('inert')).toBe(false);
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Saved before error');
+      expect((await notes.get(original.id))?.note.title).toBe('Saved before error');
+    } finally { spy.mockRestore(); }
+  });
+
 });

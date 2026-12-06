@@ -14,8 +14,8 @@ import { isSafeUrl } from '../../utils/urls';
 import { VersionHistory } from '../history/VersionHistory';
 
 export interface EditorHandle { flush: () => Promise<boolean>; }
-interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; }
-export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ record, spellcheck, onClose, onTrashed, onCopy }, ref) {
+interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; runGuarded: (action: () => Promise<void> | void, skipFlush?: boolean) => Promise<boolean>; }
+export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ record, spellcheck, onClose, onTrashed, onCopy, runGuarded }, ref) {
   const [title, setTitle] = useState(record.note.title);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [failure, setFailure] = useState<unknown>(null);
@@ -81,20 +81,25 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   }
   async function toggleFavorite() {
     setFavoriteBusy(true); setActionError('');
-    try { await notes.toggleFavorite(record.note.id); }
-    catch { setActionError('Could not update this favorite. The note may have been moved to trash in another window.'); }
-    finally { setFavoriteBusy(false); }
+    try {
+      await runGuarded(async () => {
+        try { await notes.toggleFavorite(record.note.id); }
+        catch { setActionError('Could not update this favorite. The note may have been moved to trash in another window.'); }
+      }, true);
+    } finally { setFavoriteBusy(false); }
   }
   async function trash() {
     setActionError('');
-    if (!await controller.flush()) return;
-    try { await notes.trash(record.note.id, controller.currentRevision); onTrashed(); }
-    catch { setActionError('Could not move this note to trash. It may have changed in another window.'); }
+    await runGuarded(async () => {
+      try { await notes.trash(record.note.id, controller.currentRevision); onTrashed(); }
+      catch { setActionError('Could not move this note to trash. It may have changed in another window.'); }
+    });
   }
   async function prepareHistory(): Promise<number | null> {
     setActionError('');
-    if (!await controller.flush()) { setActionError('Your note could not be saved. Resolve the save error before opening history.'); return null; }
-    return controller.currentRevision;
+    let revision: number | null = null;
+    await runGuarded(() => { revision = controller.currentRevision; });
+    return revision;
   }
   async function restoreVersion(versionId: string, expectedRev: number) {
     if (!await controller.flush()) throw new Error('Your draft could not be saved. Close history and resolve the save error before restoring.');
@@ -116,8 +121,10 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   }
   async function keepCopy() {
     setActionError('');
-    try { const draft = controller.currentDraft; const copy = await notes.createFromDraft(draft.title, draft.content, draft.plainText); onCopy(copy.id); }
-    catch { setActionError('Could not save a copy. Your draft is still in this window; copy the text below.'); }
+    await runGuarded(async () => {
+      try { const draft = controller.currentDraft; const copy = await notes.createFromDraft(draft.title, draft.content, draft.plainText); onCopy(copy.id); }
+      catch { setActionError('Could not save a copy. Your draft is still in this window; copy the text below.'); }
+    }, true);
   }
   const buttons = editor ? [
     { label: 'Bold', icon: Bold, action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },

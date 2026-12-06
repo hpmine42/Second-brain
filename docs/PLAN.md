@@ -48,7 +48,7 @@ M9 has begun but is not complete. Production builds generate a subpath-scoped Wo
 
 ## Daily-note checkpoint
 
-The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. Date navigation, a daily calendar and a dedicated inbox remain unimplemented; M7 is still open.
+The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. A calendar grid and a dedicated inbox remain unimplemented; M7 is still open.
 
 ## History checkpoint
 
@@ -65,3 +65,11 @@ All notes offers a quick-capture dialog that creates a normal local note from a 
 ## Markdown export checkpoint
 
 The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Markdown import, bulk export and attachment support remain open; M4 is incomplete.
+
+## Daily-date picker checkpoint
+
+The All notes view can open or create a daily note for a chosen valid local-calendar date, using the same unique date index and revision-safe editor flush as Today. The picker resets the favorites-only filter when it opens a note, validates the date, and retains the selection if storage fails. Trashed daily collisions continue to use the explicit regular-note recovery flow. A calendar grid, recurring templates and a dedicated inbox remain unimplemented; M7 remains incomplete.
+
+## Navigation and autosave safety checkpoint
+
+Async navigation now locks interaction before flushing the editor and keeps it locked until the new view or note is selected; trash and stale-draft copying use the same lock. This closes a possible loss window where a user could type after a flush but before an asynchronous switch. Failed operations unlock the workspace and leave the draft visible. Delayed IndexedDB and component regression tests were added; this improves M4 safety but does not prove durability under browser termination, crashes or all concurrent operations.

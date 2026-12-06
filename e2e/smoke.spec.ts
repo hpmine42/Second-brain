@@ -299,6 +299,7 @@ test('favorites persist, filter locally, and follow another tab', async ({ page,
   await expect(page.getByRole('button', { name: 'Remove from favorites' })).toHaveAttribute('aria-pressed', 'true');
   if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
   await page.getByRole('button', { name: 'Create note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
   await page.getByRole('textbox', { name: 'Note title' }).fill('Not a favorite');
   await page.getByRole('textbox', { name: 'Note title' }).blur();
   await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
@@ -362,4 +363,67 @@ test('exports the current note as Markdown while offline', async ({ page, contex
   expect(content).toContain('An offline thought to export.');
   await expect(page.getByText('Markdown download started. Verify the file was saved.')).toBeVisible();
   await context.setOffline(false);
+});
+
+test('opens a chosen daily date across tabs without duplicating notes', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Before choosing a date');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Choose date' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Date', { exact: true }).fill('2024-02-29');
+  await dialog.getByRole('button', { name: 'Open daily note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('2024-02-29');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('A leap-day note');
+  await page.getByRole('textbox', { name: 'Note title' }).focus();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Choose date' }).click();
+  dialog = other.getByRole('dialog');
+  await dialog.getByLabel('Date', { exact: true }).fill('2024-02-29');
+  await dialog.getByRole('button', { name: 'Open daily note' }).click();
+  await expect(other.getByRole('textbox', { name: 'Note body' })).toContainText('A leap-day note');
+  await other.close();
+  await page.reload();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Before choosing a date/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /2024-02-29/ })).toHaveCount(1);
+});
+
+test('the editor is locked until a delayed note switch completes', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Original title');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.evaluate(async () => {
+    const request = indexedDB.open('second-brain-app-v1');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const transaction = db.transaction('notes', 'readwrite');
+    const store = transaction.objectStore('notes');
+    let holding = true;
+    (window as Window & { releaseTestLock?: () => void }).releaseTestLock = () => { holding = false; };
+    function hold() { if (holding) { const requestNext = store.get('missing-test-id'); requestNext.onsuccess = hold; } }
+    await new Promise<void>((resolve, reject) => { const first = store.get('missing-test-id'); first.onsuccess = () => { hold(); resolve(); }; first.onerror = () => reject(first.error); });
+    transaction.oncomplete = () => db.close();
+  });
+  await page.getByRole('button', { name: 'New note', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByText('Saving and opening…')).toBeVisible();
+  await expect(page.locator('.workspace')).toHaveAttribute('inert', '');
+  await page.keyboard.type('must not change the old note');
+  await expect(page.locator('input[aria-label="Note title"]')).toHaveValue('Original title');
+  await other.evaluate(() => (window as Window & { releaseTestLock?: () => void }).releaseTestLock?.());
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Note title' }).fill('New title');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await other.close();
+  await page.reload();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Original title/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /New title/ })).toBeVisible();
 });
