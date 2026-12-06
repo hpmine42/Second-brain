@@ -1,0 +1,60 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BrainDatabase } from '../src/database/schema';
+import { NotesRepository, RevisionConflict, NoteUnavailable, localDate } from '../src/database/notes';
+
+let db: BrainDatabase;
+let notes: NotesRepository;
+beforeEach(() => { db = new BrainDatabase(`test-${crypto.randomUUID()}`); notes = new NotesRepository(db); });
+afterEach(async () => { await db.delete(); });
+
+describe('notes repository', () => {
+  it('creates metadata and body atomically and stores edits with a prior snapshot', async () => {
+    const created = await notes.create();
+    const saved = await notes.save(created.id, created.rev, 'A title', { type: 'doc', content: [] }, 'Some text');
+    expect(saved.rev).toBe(2);
+    expect((await notes.get(created.id))?.body.plainText).toBe('Some text');
+    expect((await db.versions.where('noteId').equals(created.id).toArray())[0]?.title).toBe('');
+    expect((await notes.list()).map(n => n.id)).toEqual([created.id]);
+  });
+  it('rejects stale concurrent writes without overwriting the winner', async () => {
+    const note = await notes.create();
+    const writes = await Promise.allSettled([
+      notes.save(note.id, note.rev, 'First', { type: 'doc' }, 'first'),
+      notes.save(note.id, note.rev, 'Second', { type: 'doc' }, 'second'),
+    ]);
+    expect(writes.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = writes.find(result => result.status === 'rejected');
+    expect(rejected?.status === 'rejected' && rejected.reason).toBeInstanceOf(RevisionConflict);
+    expect((await db.versions.count())).toBe(1);
+  });
+  it('soft deletes and refuses subsequent stale or deleted saves', async () => {
+    const note = await notes.create();
+    await notes.trash(note.id, note.rev);
+    expect(await notes.list()).toEqual([]);
+    expect((await notes.get(note.id))?.note.deletedAt).not.toBeNull();
+    await expect(notes.save(note.id, note.rev, '', {}, '')).rejects.toBeInstanceOf(NoteUnavailable);
+  });
+  it('serializes daily creation and rejects invalid dates', async () => {
+    const [first, second] = await Promise.all([notes.getOrCreateDaily('2024-02-29'), notes.getOrCreateDaily('2024-02-29')]);
+    expect(first.id).toBe(second.id);
+    await expect(notes.getOrCreateDaily('2023-02-29')).rejects.toThrow('valid calendar date');
+    expect(localDate(new Date(2024, 2, 31, 23, 30))).toBe('2024-03-31');
+  });
+  it('prevents restoring a daily when a new daily already exists', async () => {
+    const original = await notes.getOrCreateDaily('2026-12-06');
+    await notes.trash(original.id, original.rev);
+    await notes.getOrCreateDaily('2026-12-06');
+    await expect(notes.restore(original.id, original.rev + 1)).rejects.toThrow('already exists');
+    expect((await notes.get(original.id))?.note.deletedAt).not.toBeNull();
+  });
+  it('snapshots the current document before restoring a version', async () => {
+    const original = await notes.create('Initial');
+    const edited = await notes.save(original.id, original.rev, 'Edited', { type: 'doc' }, 'text');
+    const version = (await db.versions.where('noteId').equals(original.id).toArray())[0];
+    expect(version).toBeDefined();
+    const restored = await notes.restoreVersion(original.id, version!.id, edited.rev);
+    expect(restored.title).toBe('Initial');
+    expect((await db.versions.where('noteId').equals(original.id).toArray()).map(v => v.title)).toContain('Edited');
+  });
+});
