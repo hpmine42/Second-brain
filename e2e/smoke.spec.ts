@@ -31,12 +31,29 @@ test('appearance persists and the layout fits the viewport', async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('normal use makes no external requests', async ({ page }) => {
+test('normal use makes no external requests', async ({ page, baseURL }) => {
   const external: string[] = [];
-  page.on('request', request => { if (new URL(request.url()).origin !== new URL(page.url() || 'http://127.0.0.1:4173').origin) external.push(request.url()); });
+  const origin = new URL(baseURL!).origin;
+  page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await page.goto('./');
   await page.getByRole('button', { name: 'Create note' }).click();
   await page.getByRole('textbox', { name: 'Note title' }).fill('Local only');
   await expect(page.getByRole('status')).toHaveText('Saved locally');
   expect(external).toEqual([]);
+});
+
+test('permanent deletion requires confirmation', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Disposable note');
+  await page.getByRole('button', { name: 'Move note to trash' }).click();
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('This cannot be undone.', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Disposable note')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete note' }).click();
+  await expect(page.getByText('Disposable note')).toHaveCount(0);
 });

@@ -109,6 +109,30 @@ export class NotesRepository {
     });
   }
 
+  async deleteForever(id: string, expectedRev: number): Promise<void> {
+    await this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt === null) throw new NoteUnavailable();
+      if (note.rev !== expectedRev) throw new RevisionConflict();
+      await this.db.versions.where('noteId').equals(id).delete();
+      await this.db.noteBodies.delete(id);
+      await this.db.notes.delete(id);
+    });
+  }
+
+  async emptyTrash(): Promise<number> {
+    return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, async () => {
+      const trashed = (await this.db.notes.toArray()).filter(note => note.deletedAt !== null);
+      const ids = trashed.map(note => note.id);
+      if (ids.length) {
+        await this.db.versions.where('noteId').anyOf(ids).delete();
+        await this.db.noteBodies.bulkDelete(ids);
+        await this.db.notes.bulkDelete(ids);
+      }
+      return ids.length;
+    });
+  }
+
   async restoreVersion(id: string, versionId: string, expectedRev: number): Promise<Note> {
     return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, async () => {
       const note = await this.db.notes.get(id);

@@ -47,4 +47,16 @@ describe('workspace', () => {
       expect((await notes.get(first!.id))?.body.plainText).toBe('A small idea');
     });
   });
+  it('requires confirmation before permanently deleting a trashed note', async () => {
+    const note = await notes.create('A discarded note');
+    await notes.trash(note.id, note.rev);
+    render(<App />);
+    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(within(desktopNav).getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await notes.get(note.id)).toBeDefined();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete note' }));
+    await waitFor(async () => { expect(await notes.get(note.id)).toBeUndefined(); });
+  });
 });

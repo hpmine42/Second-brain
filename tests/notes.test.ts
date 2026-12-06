@@ -75,4 +75,20 @@ describe('notes repository', () => {
       otherDb.close();
     }
   });
+  it('only permanently deletes trashed notes and their bodies and versions', async () => {
+    const note = await notes.create('Keep until confirmed');
+    await expect(notes.deleteForever(note.id, note.rev)).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.trash(note.id, note.rev);
+    await notes.deleteForever(note.id, note.rev + 1);
+    expect(await notes.get(note.id)).toBeUndefined();
+    expect(await db.versions.count()).toBe(0);
+  });
+  it('empty trash removes trashed entries but leaves active entries untouched', async () => {
+    const keep = await notes.create('Keep');
+    const remove = await notes.create('Remove');
+    await notes.trash(remove.id, remove.rev);
+    expect(await notes.emptyTrash()).toBe(1);
+    expect(await notes.get(remove.id)).toBeUndefined();
+    expect((await notes.get(keep.id))?.note.title).toBe('Keep');
+  });
 });
