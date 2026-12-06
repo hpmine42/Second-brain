@@ -31,3 +31,11 @@
 **Decision:** Use ESLint 9 and TypeScript 6.0 until the accessibility plugin supports ESLint 10; do not force an unsupported peer dependency. Revisit promptly with dependency updates.
 
 **Consequences:** The lint engine is not on a supported major and needs monitoring; the app's runtime is unaffected. npm audit reported no vulnerabilities at initial installation.
+
+## 005 — early appearance preference
+
+**Context:** Theme must be set before first paint, including before IndexedDB opens.
+
+**Decision:** Store only the appearance preference in namespaced localStorage and apply it in a tiny synchronous bootstrap; actual application content will stay in IndexedDB.
+
+**Consequences:** The setting is device/browser-local and must be handled separately by future backups. Storage failures fall back to the system theme.
