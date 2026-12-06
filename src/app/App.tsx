@@ -1,16 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, Plus, Settings, Trash2, FileText } from 'lucide-react';
+import { BookOpen, Plus, Settings, Trash2, FileText, Search } from 'lucide-react';
 import { Brand } from '../components/Brand';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { notes, preferences } from '../database';
 import type { Note } from '../database/schema';
 import { readTheme, type Theme } from '../features/appearance/theme';
 import { type EditorHandle } from '../features/editor/NoteEditor';
+const SearchPage = lazy(() => import('../features/search/SearchPage').then(module => ({ default: module.SearchPage })));
 const NoteLoader = lazy(() => import('../features/editor/NoteLoader').then(module => ({ default: module.NoteLoader })));
 import { SettingsPage } from '../features/settings/SettingsPage';
 
-type View = 'notes' | 'trash' | 'settings';
+type View = 'notes' | 'trash' | 'settings' | 'search';
 function displayTitle(note: Note) { return note.title.trim() || note.excerpt.split('\n').find(line => line.trim())?.trim() || 'Untitled note'; }
 function date(value: number) { return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(value); }
 export function App() {
@@ -22,6 +23,19 @@ export function App() {
   const list = useLiveQuery(() => view === 'trash' ? notes.listTrash() : notes.list(), [view]);
   const settings = useLiveQuery(() => preferences.get(), [], { spellcheck: true });
   useEffect(() => { void preferences.initialize().catch(() => setError('Local storage could not be opened. Your browser may be blocking IndexedDB.')); }, []);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        void (async () => {
+          if (editorRef.current && !await editorRef.current.flush()) { setError('Your note has unsaved changes. Resolve the save error before leaving.'); return; }
+          setError(''); setSelected(null); setView('search');
+        })();
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
   async function leaveEditor(): Promise<boolean> {
     if (editorRef.current && !await editorRef.current.flush()) { setError('Your note has unsaved changes. Resolve the save error before leaving.'); return false; }
     setError(''); return true;
@@ -38,15 +52,15 @@ export function App() {
     try { await notes.restore(note.id, note.rev); } catch { setError('Could not restore this note. It may have changed in another window.'); }
   }
   return <div className="workspace"><a className="skip-link" href="#main-content">Skip to content</a>
-    <aside className="workspace-sidebar"><Brand/><div className="sidebar-section-label">YOUR SPACE</div><nav aria-label="Main navigation"><button className={`nav-item ${view === 'notes' ? 'active' : ''}`} onClick={() => void changeView('notes')}><BookOpen size={18}/> All notes</button><button className={`nav-item ${view === 'trash' ? 'active' : ''}`} onClick={() => void changeView('trash')}><Trash2 size={18}/> Trash</button><button className={`nav-item ${view === 'settings' ? 'active' : ''}`} onClick={() => void changeView('settings')}><Settings size={18}/> Settings</button></nav><button className="button new-note" onClick={() => void create()}><Plus size={18}/> New note</button><div className="sidebar-bottom"><div className="mini-mark">✳</div><div><strong>Early build</strong><span>Back up regularly</span></div></div></aside>
+    <aside className="workspace-sidebar"><Brand/><div className="sidebar-section-label">YOUR SPACE</div><nav aria-label="Main navigation"><button className={`nav-item ${view === 'notes' ? 'active' : ''}`} onClick={() => void changeView('notes')}><BookOpen size={18}/> All notes</button><button className={`nav-item ${view === 'search' ? 'active' : ''}`} onClick={() => void changeView('search')}><Search size={18}/> Search</button><button className={`nav-item ${view === 'trash' ? 'active' : ''}`} onClick={() => void changeView('trash')}><Trash2 size={18}/> Trash</button><button className={`nav-item ${view === 'settings' ? 'active' : ''}`} onClick={() => void changeView('settings')}><Settings size={18}/> Settings</button></nav><button className="button new-note" onClick={() => void create()}><Plus size={18}/> New note</button><div className="sidebar-bottom"><div className="mini-mark">✳</div><div><strong>Early build</strong><span>Back up regularly</span></div></div></aside>
     <main id="main-content" className={`workspace-main ${selected && view === 'notes' ? 'has-selection' : ''}`}>
       {error && <div className="global-error" role="alert">{error}</div>}
-      {view === 'settings' ? <SettingsPage theme={theme} onTheme={setTheme} settings={settings}/> : <>
+      {view === 'search' ? <Suspense fallback={<p className="list-message">Opening search…</p>}><SearchPage onOpen={id => { setSelected(id); setView('notes'); }}/></Suspense> : view === 'settings' ? <SettingsPage theme={theme} onTheme={setTheme} settings={settings}/> : <>
         <section className="note-list-panel" aria-label={view === 'trash' ? 'Trash' : 'All notes'}><header className="list-header"><div><div className="section-eyebrow">{view === 'trash' ? 'YOUR ARCHIVE' : 'YOUR LIBRARY'}</div><h1>{view === 'trash' ? 'Trash' : 'All notes'}<span className="count">{list?.length ?? '–'}</span></h1><p>{view === 'trash' ? 'Notes you’ve set aside.' : 'A little space for everything.'}</p></div>{view === 'notes' ? <button className="icon-button add-note" aria-label="Create note" onClick={() => void create()}><Plus size={20}/></button> : list && list.length > 0 ? <ConfirmDialog trigger={<button className="text-button">Empty trash</button>} title="Empty the trash?" description="Every note in the trash will be permanently deleted, including its saved versions. This cannot be undone." confirmLabel="Empty trash" onConfirm={async () => { await notes.emptyTrash(); }}/> : null}</header>
           {list === undefined ? <p className="list-message">Opening your library…</p> : list.length === 0 ? <div className="list-empty"><span className="empty-icon"><FileText size={20}/></span><h2>{view === 'trash' ? 'Nothing in the trash' : 'A fresh page awaits'}</h2><p>{view === 'trash' ? 'Notes you move to trash will appear here.' : 'Give an idea a place to land. Start with a new note.'}</p>{view === 'notes' && <button className="text-button" onClick={() => void create()}>Create a note <span aria-hidden="true">→</span></button>}</div> : <div className="note-list">{list.map(note => view === 'trash' ? <article className="note-row trashed" key={note.id}><div className="note-row-heading">{displayTitle(note)}</div><p>{note.excerpt || 'No additional text'}</p><div className="row-bottom"><time>{date(note.updatedAt)}</time><span className="trash-actions"><button className="text-button" onClick={() => void restore(note)}>Restore</button><ConfirmDialog trigger={<button className="text-button delete-link">Delete permanently</button>} title="Delete this note permanently?" description="This note and its saved versions will be permanently deleted. This cannot be undone." confirmLabel="Delete note" onConfirm={async () => { await notes.deleteForever(note.id, note.rev); }}/></span></div></article> : <button className={`note-row ${selected === note.id ? 'selected' : ''}`} key={note.id} onClick={() => void select(note.id)}><span className="note-row-heading">{displayTitle(note)}</span><span className="note-excerpt">{note.excerpt || 'No additional text'}</span><span className="row-bottom"><time>{date(note.updatedAt)}</time><FileText size={14}/></span></button>)}</div>}
           <div className="list-footer">EARLY BUILD · BACK UP REGULARLY <span>✳</span></div></section>
         {view === 'notes' && <div className="detail-pane">{selected ? <Suspense fallback={<div className="detail-empty">Opening editor…</div>}><NoteLoader key={selected} id={selected} ref={editorRef} spellcheck={settings.spellcheck} onClose={() => { void (async () => { if (await leaveEditor()) setSelected(null); })(); }} onTrashed={() => setSelected(null)} onCopy={id => { setSelected(id); setView('notes'); setError(''); }}/></Suspense> : <div className="detail-empty"><div className="empty-detail-mark"><BookOpen size={26}/></div><span className="section-eyebrow">A SPACE TO THINK</span><h2>Every thought has<br/><em>a place here.</em></h2><p>Select a note or begin with a fresh page.</p><button className="button secondary" onClick={() => void create()}><Plus size={17}/> New note</button></div>}</div>}
       </>}
-    </main><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'notes' ? 'active' : ''} onClick={() => void changeView('notes')}><BookOpen size={20}/><span>Notes</span></button><button className="mobile-add" aria-label="New note" onClick={() => void create()}><Plus size={23}/></button><button className={view === 'trash' ? 'active' : ''} onClick={() => void changeView('trash')}><Trash2 size={20}/><span>Trash</span></button><button className={view === 'settings' ? 'active' : ''} onClick={() => void changeView('settings')}><Settings size={20}/><span>Settings</span></button></nav>
+    </main><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'notes' ? 'active' : ''} onClick={() => void changeView('notes')}><BookOpen size={20}/><span>Notes</span></button><button className="mobile-add" aria-label="New note" onClick={() => void create()}><Plus size={23}/></button><button className={view === 'search' ? 'active' : ''} onClick={() => void changeView('search')}><Search size={20}/><span>Search</span></button><button className={view === 'trash' ? 'active' : ''} onClick={() => void changeView('trash')}><Trash2 size={20}/><span>Trash</span></button><button className={view === 'settings' ? 'active' : ''} onClick={() => void changeView('settings')}><Settings size={20}/><span>Settings</span></button></nav>
   </div>;
 }

@@ -47,3 +47,11 @@
 **Decision:** Implement a bounded, versioned JSON export of the tables that exist and a validated, transactional import that never overwrites notes. Imported ID collisions become copies; duplicate active dailies are converted to regular notes. Preserve current local settings and device identity. Report that a download was initiated, not that a file is safely stored.
 
 **Consequences:** This is useful for manual transfer and recovery into an empty database but is not the specified newer-wins merge or destructive replace. Replace mode, safety snapshots coordinated with other tabs, older/newer schema migration, attachments, sharing and reminder policies remain unfinished. Do not imply a downloaded backup contains unsaved drafts from other windows.
+
+## 007 — progressive local search
+
+**Context:** Notes need a private, offline-compatible search, without copying the database into application state.
+
+**Decision:** Build a disposable MiniSearch index in a dedicated worker only while Search is open. Observe note metadata with Dexie liveQuery, fetch bodies for changed revisions, and progressively send them to the worker. Cap displayed matches at 100.
+
+**Consequences:** This currently scans metadata when notes change and rebuilds after reopening Search; it does not yet meet the 5,000-note indexed-query/performance target, nor does it cover tags, collections, filters or query highlighting. No note text is transmitted over the network.

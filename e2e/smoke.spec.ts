@@ -150,3 +150,24 @@ test('exports a backup, previews it and imports copies without overwriting', asy
   await page.locator('#backup-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{broken') });
   await expect(page.getByRole('alert').filter({ hasText: 'not a valid JSON backup' })).toBeVisible();
 });
+
+test('search finds body text and updates after edits and trash', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Garden ideas');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('Grow tomatoes in summer.');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search notes' });
+  await search.fill('tomat');
+  await expect(page.getByRole('button', { name: /Garden ideas/ })).toBeVisible();
+  await page.getByRole('button', { name: /Garden ideas/ }).click();
+  await page.getByRole('textbox', { name: 'Note body' }).fill('Orchids in winter.');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('orchid');
+  await expect(page.getByRole('button', { name: /Garden ideas/ })).toBeVisible();
+  await page.getByRole('button', { name: /Garden ideas/ }).click();
+  await page.getByRole('button', { name: 'Move note to trash' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('orchid');
+  await expect(page.getByText('No notes found.')).toBeVisible();
+});

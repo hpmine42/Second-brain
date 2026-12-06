@@ -19,3 +19,5 @@ Local Chromium screenshots with synthetic data were reviewed; a viewport sweep o
 The create/edit/reload/trash/restore Chromium smoke test also passed on a root (`BASE_PATH=/`) build. `npm audit` reported zero vulnerabilities after the table/checklist dependencies were installed.
 
 Backup unit tests cover current-schema export/import round trip, preserving existing notes as copies on ID conflicts, daily collisions, malformed/newer-schema/unsafe-link inputs and transaction rollback on a simulated write failure. A Playwright test for download, preview, copy import and corrupt-file rejection passed locally in desktop and mobile Chromium; WebKit awaits CI. Replace-mode tests do not exist because replace mode is intentionally not implemented.
+
+Search tests cover prefix/fuzzy title and body matches, update/remove behavior and a bounded synthetic 5,000-document index smoke. A Playwright test covers search after edits and trash on desktop and mobile Chromium; WebKit results await the new CI run. This does not measure a real 5,000-note IndexedDB dataset or mobile-device latency.

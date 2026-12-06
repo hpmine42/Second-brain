@@ -15,7 +15,7 @@
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
 - [ ] M5 — collections, tags, pins, favorites and bulk organization.
 - [ ] M6 — internal links, backlinks, related notes and graph.
-- [ ] M7 — search, capture, daily notes and dashboard.
+- [ ] M7 — **partial:** search, capture, daily notes and dashboard.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
 - [ ] M9 — PWA, safe updates, install UX, settings and accessibility.
 - [ ] M10 — cross-browser E2E, performance/security/design review, documentation and PR.
@@ -37,3 +37,7 @@ M2–M4 are **not complete**. The workspace now has responsive navigation and a 
 ## Backup checkpoint
 
 A versioned JSON backup now exports saved notes, bodies, versions and validated editor settings. Imports are validated before an atomic transaction and never overwrite existing notes: ID collisions become copies and active daily-date collisions become regular notes. A backup preview is shown before import. The current format is limited to 25 MB and schema v2; it has no attachments, replace mode, automatic reminders, older-format migration or device theme restoration. Last export indicates a download was started, not that a file was safely saved. This advances M8 but does not complete it.
+
+## Search checkpoint
+
+Local title/body search runs MiniSearch in a worker and indexes incrementally as note revisions change while the search screen is open. Indexing is progressive; results are capped at 100. Ctrl/Cmd+K opens search after flushing an active editor. Current limitations: no tags, collections, filters, recent searches, command palette or search highlighting; the metadata list is still scanned on changes. A synthetic 5,000-document index unit smoke exists, but there is no real-device latency or 5,000-note IndexedDB performance validation. M7 remains incomplete.
