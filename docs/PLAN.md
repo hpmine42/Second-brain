@@ -11,8 +11,8 @@
 - [x] M0 — inspect repository, establish plan and initial architecture/decisions.
 - [ ] M1 — **in progress:** foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
-- [ ] M3 — **partially prototyped, not integrated:** versioned IndexedDB schema, repositories, migration and durability tests.
-- [ ] M4 — reliable notes, rich editor, autosave, attachments, markdown and trash.
+- [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
+- [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
 - [ ] M5 — collections, tags, pins, favorites and bulk organization.
 - [ ] M6 — internal links, backlinks, related notes and graph.
 - [ ] M7 — search, capture, daily notes and dashboard.
@@ -24,8 +24,12 @@ A checked milestone means its requirements and verification are complete, not me
 
 ## Current checkpoint
 
-The static scaffold and gated workflows exist. Root and sub-path builds, lint, typecheck and eight experimental repository unit tests pass under Node 26. Browser tests are blocked by unavailable browser binaries and system libraries, and workflows have not run on GitHub. No end-user features are ready. M1 remains open until real browser validation, and M2–M10 remain incomplete. Do not deploy or use the shell for personal notes.
+The static scaffold and gated workflows exist. M1 remains open until browser validation. Do not deploy this early build or use it for irreplaceable notes.
 
 ## 2026-12-06 continuation
 
 M2 now has an original mark, self-hosted serif/sans fonts, responsive introductory shell, and working system/light/dark appearance preference. Theme behavior has a component test. M2 remains open: application shell/navigation, style guide, icon sizes, contrast/axe and screenshot critiques are still outstanding. Browser downloads and apt repositories remain blocked locally. M3 has not yet been completed.
+
+## Current continuation checkpoint
+
+M2–M4 are **not complete**. The workspace now has responsive navigation and a basic Tiptap editor, create/edit/autosave, list, soft-delete and restore, and settings for theme, spellcheck and browser storage status. The v2 schema adds settings/meta and a tested v1 upgrade. Basic revision checks and a save-a-copy path protect against stale writes, but full conflict handling, backups and recovery are missing. Eighteen tests pass in Vitest/jsdom/fake IndexedDB; no browser test has yet passed locally. Three Playwright tests have been written for the implemented slice, not the full requested suite. See TESTING.md. Next: confirm CI browser runs, complete M2 visual/accessibility review and M3 durability work, then finish M4 rich editing, safety, attachments, markdown, trash and browser verification before M5.

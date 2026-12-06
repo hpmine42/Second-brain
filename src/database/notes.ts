@@ -21,6 +21,16 @@ export class NotesRepository {
     return note;
   }
 
+  async createFromDraft(title: string, content: object, plainText: string): Promise<Note> {
+    const now = Date.now();
+    const note: Note = { id: crypto.randomUUID(), title, excerpt: plainText.slice(0, 180), kind: 'note', dailyDate: null, createdAt: now, updatedAt: now, deletedAt: null, rev: 1 };
+    await this.db.transaction('rw', this.db.notes, this.db.noteBodies, async () => {
+      await this.db.notes.add(note);
+      await this.db.noteBodies.add({ noteId: note.id, content, plainText, contentVersion: 1 });
+    });
+    return note;
+  }
+
   /** A unique IndexedDB index and transaction serialize get-or-create across tabs. */
   async getOrCreateDaily(date: string): Promise<Note> {
     if (!isCalendarDate(date)) throw new Error('Expected a valid calendar date in YYYY-MM-DD format.');
@@ -47,6 +57,10 @@ export class NotesRepository {
     return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null);
   }
 
+  async listTrash(): Promise<Note[]> {
+    return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt !== null);
+  }
+
   /** Reject stale writes instead of silently discarding another window's changes. */
   async save(id: string, expectedRev: number, title: string, content: object, plainText: string): Promise<Note> {
     return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, async () => {
@@ -54,7 +68,12 @@ export class NotesRepository {
       const oldBody = await this.db.noteBodies.get(id);
       if (!note || !oldBody || note.deletedAt !== null) throw new NoteUnavailable();
       if (note.rev !== expectedRev) throw new RevisionConflict();
-      await this.snapshot(note, oldBody, 'edit');
+      const versions = await this.db.versions.where('noteId').equals(id).toArray();
+      versions.sort((a, b) => b.createdAt - a.createdAt);
+      if (!versions[0] || Date.now() - versions[0].createdAt >= 180_000) {
+        await this.snapshot(note, oldBody, 'edit');
+        if (versions.length >= 50) await this.db.versions.bulkDelete(versions.slice(49).map(version => version.id));
+      }
       const updated: Note = { ...note, title, excerpt: plainText.slice(0, 180), updatedAt: Date.now(), rev: note.rev + 1 };
       await this.db.noteBodies.put({ noteId: id, content, plainText, contentVersion: 1 });
       await this.db.notes.put(updated);

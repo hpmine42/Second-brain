@@ -1,18 +1,51 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { BookOpen, Plus, Settings, Trash2, FileText } from 'lucide-react';
 import { Brand } from '../components/Brand';
-import { applyTheme, readTheme, themes, type Theme } from '../features/appearance/theme';
+import { notes, preferences } from '../database';
+import type { Note } from '../database/schema';
+import { readTheme, type Theme } from '../features/appearance/theme';
+import { type EditorHandle } from '../features/editor/NoteEditor';
+const NoteLoader = lazy(() => import('../features/editor/NoteLoader').then(module => ({ default: module.NoteLoader })));
+import { SettingsPage } from '../features/settings/SettingsPage';
 
+type View = 'notes' | 'trash' | 'settings';
+function displayTitle(note: Note) { return note.title.trim() || note.excerpt.split('\n').find(line => line.trim())?.trim() || 'Untitled note'; }
+function date(value: number) { return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(value); }
 export function App() {
   const [theme, setTheme] = useState<Theme>(readTheme);
-  function changeTheme(value: string) {
-    const next = themes.find(option => option === value);
-    if (next) { applyTheme(next); setTheme(next); }
+  const [view, setView] = useState<View>('notes');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const editorRef = useRef<EditorHandle>(null);
+  const list = useLiveQuery(() => view === 'trash' ? notes.listTrash() : notes.list(), [view]);
+  const settings = useLiveQuery(() => preferences.get(), [], { spellcheck: true });
+  useEffect(() => { void preferences.initialize().catch(() => setError('Local storage could not be opened. Your browser may be blocking IndexedDB.')); }, []);
+  async function leaveEditor(): Promise<boolean> {
+    if (editorRef.current && !await editorRef.current.flush()) { setError('Your note has unsaved changes. Resolve the save error before leaving.'); return false; }
+    setError(''); return true;
   }
-  return <div className="app-shell">
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <aside className="sidebar"><Brand /><div className="sidebar-copy"><span className="eyebrow">A quieter place to think</span><p>A home for the things worth keeping.</p></div><div className="sidebar-foot">PRIVATE BY DESIGN <span>·</span> YOUR SPACE</div></aside>
-    <main className="main" id="main-content"><header className="topbar"><span className="topbar-label">YOUR LIBRARY</span><label className="theme-select">Appearance <select value={theme} onChange={event => changeTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header>
-      <section className="welcome"><div className="page-kicker"><span className="status-dot"/> A WORK IN PROGRESS</div><h1>Make room<br/><em>for your mind.</em></h1><p className="lead">A thoughtful home for your notes, ideas, and everything you want to remember.</p><div className="notice"><span className="notice-index">01 / A NOTE</span><div><h2>We’re building your library.</h2><p>This early build cannot save notes yet. Please don’t use it for personal information.</p></div></div></section>
-      <footer className="main-foot"><span>SECOND BRAIN</span><span>BUILT FOR YOUR THOUGHTS</span></footer>
-    </main></div>;
+  async function changeView(next: View) { if (await leaveEditor()) { setSelected(null); setView(next); } }
+  async function select(id: string) { if (id === selected) return; if (await leaveEditor()) { setSelected(id); setView('notes'); } }
+  async function create() {
+    if (!await leaveEditor()) return;
+    try { const note = await notes.create(); setSelected(note.id); setView('notes'); }
+    catch { setError('Could not create a note. Check your browser’s storage settings and available space.'); }
+  }
+  async function restore(note: Note) {
+    setError('');
+    try { await notes.restore(note.id, note.rev); } catch { setError('Could not restore this note. It may have changed in another window.'); }
+  }
+  return <div className="workspace"><a className="skip-link" href="#main-content">Skip to content</a>
+    <aside className="workspace-sidebar"><Brand/><div className="sidebar-section-label">YOUR SPACE</div><nav aria-label="Main navigation"><button className={`nav-item ${view === 'notes' ? 'active' : ''}`} onClick={() => void changeView('notes')}><BookOpen size={18}/> All notes</button><button className={`nav-item ${view === 'trash' ? 'active' : ''}`} onClick={() => void changeView('trash')}><Trash2 size={18}/> Trash</button><button className={`nav-item ${view === 'settings' ? 'active' : ''}`} onClick={() => void changeView('settings')}><Settings size={18}/> Settings</button></nav><button className="button new-note" onClick={() => void create()}><Plus size={18}/> New note</button><div className="sidebar-bottom"><div className="mini-mark">✳</div><div><strong>Early build</strong><span>Backups not available yet</span></div></div></aside>
+    <main id="main-content" className={`workspace-main ${selected && view === 'notes' ? 'has-selection' : ''}`}>
+      {error && <div className="global-error" role="alert">{error}</div>}
+      {view === 'settings' ? <SettingsPage theme={theme} onTheme={setTheme} settings={settings}/> : <>
+        <section className="note-list-panel" aria-label={view === 'trash' ? 'Trash' : 'All notes'}><header className="list-header"><div><div className="section-eyebrow">{view === 'trash' ? 'YOUR ARCHIVE' : 'YOUR LIBRARY'}</div><h1>{view === 'trash' ? 'Trash' : 'All notes'}<span className="count">{list?.length ?? '–'}</span></h1><p>{view === 'trash' ? 'Notes you’ve set aside.' : 'A little space for everything.'}</p></div>{view === 'notes' && <button className="icon-button add-note" aria-label="Create note" onClick={() => void create()}><Plus size={20}/></button>}</header>
+          {list === undefined ? <p className="list-message">Opening your library…</p> : list.length === 0 ? <div className="list-empty"><span className="empty-icon"><FileText size={20}/></span><h2>{view === 'trash' ? 'Nothing in the trash' : 'A fresh page awaits'}</h2><p>{view === 'trash' ? 'Notes you move to trash will appear here.' : 'Give an idea a place to land. Start with a new note.'}</p>{view === 'notes' && <button className="text-button" onClick={() => void create()}>Create a note <span aria-hidden="true">→</span></button>}</div> : <div className="note-list">{list.map(note => view === 'trash' ? <article className="note-row trashed" key={note.id}><div className="note-row-heading">{displayTitle(note)}</div><p>{note.excerpt || 'No additional text'}</p><div className="row-bottom"><time>{date(note.updatedAt)}</time><button className="text-button" onClick={() => void restore(note)}>Restore</button></div></article> : <button className={`note-row ${selected === note.id ? 'selected' : ''}`} key={note.id} onClick={() => void select(note.id)}><span className="note-row-heading">{displayTitle(note)}</span><span className="note-excerpt">{note.excerpt || 'No additional text'}</span><span className="row-bottom"><time>{date(note.updatedAt)}</time><FileText size={14}/></span></button>)}</div>}
+          <div className="list-footer">EARLY BUILD · BACKUPS NOT AVAILABLE <span>✳</span></div></section>
+        {view === 'notes' && <div className="detail-pane">{selected ? <Suspense fallback={<div className="detail-empty">Opening editor…</div>}><NoteLoader key={selected} id={selected} ref={editorRef} spellcheck={settings.spellcheck} onClose={() => { void (async () => { if (await leaveEditor()) setSelected(null); })(); }} onTrashed={() => setSelected(null)} onCopy={id => { setSelected(id); setView('notes'); setError(''); }}/></Suspense> : <div className="detail-empty"><div className="empty-detail-mark"><BookOpen size={26}/></div><span className="section-eyebrow">A SPACE TO THINK</span><h2>Every thought has<br/><em>a place here.</em></h2><p>Select a note or begin with a fresh page.</p><button className="button secondary" onClick={() => void create()}><Plus size={17}/> New note</button></div>}</div>}
+      </>}
+    </main><nav className="mobile-nav" aria-label="Mobile navigation"><button className={view === 'notes' ? 'active' : ''} onClick={() => void changeView('notes')}><BookOpen size={20}/><span>Notes</span></button><button className="mobile-add" aria-label="New note" onClick={() => void create()}><Plus size={23}/></button><button className={view === 'trash' ? 'active' : ''} onClick={() => void changeView('trash')}><Trash2 size={20}/><span>Trash</span></button><button className={view === 'settings' ? 'active' : ''} onClick={() => void changeView('settings')}><Settings size={20}/><span>Settings</span></button></nav>
+  </div>;
 }

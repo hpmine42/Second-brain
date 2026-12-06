@@ -1,5 +1,42 @@
 import { expect, test } from '@playwright/test';
-test('opens at the repository sub-path', async ({ page }) => {
+
+test('creates, edits, reloads, trashes and restores a note', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Second Brain' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  const title = page.getByRole('textbox', { name: 'Note title' });
+  await title.fill('A useful thought');
+  const body = page.getByRole('textbox', { name: 'Note body' });
+  await body.fill('A sentence to remember.');
+  await body.press('Tab');
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await page.reload();
+  await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /A useful thought/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('A useful thought');
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('A sentence to remember.');
+  await page.getByRole('button', { name: 'Move note to trash' }).click();
+  await page.getByRole('button', { name: 'Trash', exact: true }).click();
+  await expect(page.getByText('A useful thought')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  await expect(page.getByRole('button', { name: /A useful thought/ })).toBeVisible();
+});
+
+test('appearance persists and the layout fits the viewport', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('normal use makes no external requests', async ({ page }) => {
+  const external: string[] = [];
+  page.on('request', request => { if (new URL(request.url()).origin !== new URL(page.url() || 'http://127.0.0.1:4173').origin) external.push(request.url()); });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Local only');
+  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  expect(external).toEqual([]);
 });

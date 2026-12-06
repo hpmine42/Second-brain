@@ -30,16 +30,24 @@ export interface NoteVersion {
   reason: 'edit' | 'trash' | 'restore';
 }
 
+export interface MetaEntry { key: string; value: string | number; }
+export interface SettingEntry { key: string; value: unknown; updatedAt: number; }
+
 export class BrainDatabase extends Dexie {
   notes!: Table<Note, string>;
   noteBodies!: Table<NoteBody, string>;
   versions!: Table<NoteVersion, string>;
+  settings!: Table<SettingEntry, string>;
+  meta!: Table<MetaEntry, string>;
   constructor(name = 'second-brain-app-v1') {
     super(name);
     this.version(1).stores({
       notes: 'id, updatedAt, createdAt, deletedAt, kind, &activeDailyDate',
       noteBodies: 'noteId',
       versions: 'id, noteId, createdAt',
+    });
+    this.version(2).stores({ settings: 'key', meta: 'key' }).upgrade(async transaction => {
+      await transaction.table('meta').put({ key: 'schemaVersion', value: 2 });
     });
   }
 }
