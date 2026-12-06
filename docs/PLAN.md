@@ -9,9 +9,9 @@
 ## Milestones
 
 - [x] M0 — inspect repository, establish plan and initial architecture/decisions.
-- [ ] M1 — foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
+- [ ] M1 — **in progress:** foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
 - [ ] M2 — visual identity, accessible primitives, responsive shell and design review.
-- [ ] M3 — versioned IndexedDB schema, repositories, migration and durability tests.
+- [ ] M3 — **partially prototyped, not integrated:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — reliable notes, rich editor, autosave, attachments, markdown and trash.
 - [ ] M5 — collections, tags, pins, favorites and bulk organization.
 - [ ] M6 — internal links, backlinks, related notes and graph.
@@ -21,3 +21,7 @@
 - [ ] M10 — cross-browser E2E, performance/security/design review, documentation and PR.
 
 A checked milestone means its requirements and verification are complete, not merely started. Features must not be advertised before they work.
+
+## Current checkpoint
+
+The static scaffold and gated workflows exist. Root and sub-path builds, lint, typecheck and six experimental repository unit tests pass under Node 26. Browser tests are blocked by unavailable browser binaries and system libraries, and workflows have not run on GitHub. No end-user features are ready. M1 remains open until real browser validation, and M2–M10 remain incomplete. Do not deploy or use the shell for personal notes.

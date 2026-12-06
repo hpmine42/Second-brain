@@ -1,0 +1,5 @@
+# Testing status
+
+Run `npm run check` for lint, typecheck, unit tests and a root production build. `npm run build:subpath && npm run test:e2e` targets the repository path. Tests currently cover only experimental repository operations (create/save, stale writes, soft delete, race-safe daily creation, daily restore collision, and snapshot before version restore), plus a Playwright shell smoke test. The data layer is not connected to the UI and is not ready for real data.
+
+The sandbox has no installed Playwright browser. Downloading browsers from Playwright's CDN failed due to network restrictions. An alternate Chromium binary obtained through npm also could not start because system NSS libraries were unavailable. Consequently no browser, accessibility, offline, update, mobile, real-device or performance tests have passed here. No migration, import/export, UI autosave or real multi-tab behavior has been tested. Fake IndexedDB tests are not a substitute for real browsers. The workflows have not been run on GitHub, and no live Pages deployment has been verified.

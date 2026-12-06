@@ -23,3 +23,11 @@
 **Decision:** Target Node 26 (active LTS in the published Node release schedule as of 2026-12-06), and the latest major versions of the official actions checked at this date. Pin actions by major version.
 
 **Consequences:** Major tags receive upstream fixes but are not as immutable as commit SHAs. Development machines must install the version in `.nvmrc`.
+
+## 004 — lint compatibility
+
+**Context:** The current `eslint-plugin-jsx-a11y` peer range ends at ESLint 9; the latest ESLint 9 is marked unsupported upstream, while TypeScript ESLint currently supports TypeScript below 6.1.
+
+**Decision:** Use ESLint 9 and TypeScript 6.0 until the accessibility plugin supports ESLint 10; do not force an unsupported peer dependency. Revisit promptly with dependency updates.
+
+**Consequences:** The lint engine is not on a supported major and needs monitoring; the app's runtime is unaffected. npm audit reported no vulnerabilities at initial installation.

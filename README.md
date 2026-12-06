@@ -1,1 +1,40 @@
-# Second-brain
+# SECOND BRAIN
+
+> **Early development — not usable as a personal knowledge base.** This branch contains a project foundation and an unconnected experimental data layer, not the finished product. Do not put personal data in it or deploy it yet. See [the living plan](docs/PLAN.md).
+
+The intended product is a local-first personal knowledge base. No account or backend is planned. At present the screen is only a development notice; the editor, backup, PWA, search, settings and all other end-user features are **not implemented**.
+
+## Development
+
+Install Node 26 (see `.nvmrc`), then:
+
+```sh
+npm ci
+npm run dev
+npm run check
+npm run build:subpath
+npx playwright install --with-deps chromium webkit
+npm run test:e2e
+```
+
+The E2E configuration expects a build at `/Second-brain/`; use `BASE_PATH` for another path in both the build and test commands. The browser test currently checks only that the development notice opens. `docs/TESTING.md` explains what has and has not been tested.
+
+## Planned privacy and storage model
+
+The planned app will store data in a uniquely named IndexedDB database in the browser, not in this repository. Data is **not encrypted at rest**, will not sync across devices or browsers, and can be cleared or evicted by the browser. iOS users should install the app to the Home Screen once it supports installation. Regular backups will be essential; backup functionality does not yet exist. A public static site does not automatically publish local notes, but all GitHub Pages sites on the same `USERNAME.github.io` origin share storage: another site on that origin could potentially read it. Use a dedicated account or custom domain for stronger isolation. No telemetry is planned.
+
+## GitHub Pages (do not deploy this incomplete build)
+
+The workflow is prepared with a deployment gate. No Pages settings have been changed. Once the product is complete and you approve publication:
+
+1. In **Settings > Pages > Build and deployment**, choose **GitHub Actions** as the source.
+2. Merge the reviewed PR into `main`.
+3. Run **Actions > Deploy to GitHub Pages > Run workflow**, or set repository variable `ENABLE_PAGES_DEPLOY` to `true` under **Settings > Secrets and variables > Actions > Variables** for automatic deployments on pushes to `main`.
+4. Check the Actions run, the `github-pages` deployment environment, and the Pages URL for status.
+5. For a custom domain, set repository variable `BASE_PATH` to `/` and configure the domain through GitHub Pages. A repository named `<user>.github.io` uses `/` automatically.
+
+Troubleshooting: a blank page or missing assets may indicate an incorrect base path; a 404 may mean Pages is not set to GitHub Actions. A skipped deployment means the gate variable is not set and the run was not manually dispatched. Environment protection errors may require adjusting branch restrictions on `github-pages`; permission errors require checking workflow permissions. Stale content may require accepting a future service-worker update prompt or a hard refresh. Pages for private repositories may be unavailable on some plans. Neither service workers nor an update prompt exist yet, and a live deployment has not been tested.
+
+## Status and contributing
+
+Node, npm, Vite, React, strict TypeScript, Dexie and test tooling are present. The work is incomplete; see `docs/PLAN.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS.md`. No license has been selected yet.
