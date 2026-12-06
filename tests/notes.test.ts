@@ -57,4 +57,22 @@ describe('notes repository', () => {
     expect(restored.title).toBe('Initial');
     expect((await db.versions.where('noteId').equals(original.id).toArray()).map(v => v.title)).toContain('Edited');
   });
+  it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
+    const note = await notes.create();
+    await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();
+    expect(await db.versions.count()).toBe(0);
+    expect((await notes.get(note.id))?.note.rev).toBe(1);
+    expect((await notes.get(note.id))?.body.plainText).toBe('');
+  });
+  it('coordinates daily creation across separate database connections', async () => {
+    const otherDb = new BrainDatabase(db.name);
+    try {
+      const other = new NotesRepository(otherDb);
+      const [first, second] = await Promise.all([notes.getOrCreateDaily('2026-12-07'), other.getOrCreateDaily('2026-12-07')]);
+      expect(first.id).toBe(second.id);
+      expect(await db.notes.count()).toBe(1);
+    } finally {
+      otherDb.close();
+    }
+  });
 });

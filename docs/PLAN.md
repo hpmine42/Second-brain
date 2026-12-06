@@ -24,4 +24,4 @@ A checked milestone means its requirements and verification are complete, not me
 
 ## Current checkpoint
 
-The static scaffold and gated workflows exist. Root and sub-path builds, lint, typecheck and six experimental repository unit tests pass under Node 26. Browser tests are blocked by unavailable browser binaries and system libraries, and workflows have not run on GitHub. No end-user features are ready. M1 remains open until real browser validation, and M2–M10 remain incomplete. Do not deploy or use the shell for personal notes.
+The static scaffold and gated workflows exist. Root and sub-path builds, lint, typecheck and eight experimental repository unit tests pass under Node 26. Browser tests are blocked by unavailable browser binaries and system libraries, and workflows have not run on GitHub. No end-user features are ready. M1 remains open until real browser validation, and M2–M10 remain incomplete. Do not deploy or use the shell for personal notes.
