@@ -9,7 +9,7 @@
 ## Milestones
 
 - [x] M0 — inspect repository, establish plan and initial architecture/decisions.
-- [ ] M1 — **in progress:** foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
+- [x] M1 — foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
@@ -24,7 +24,7 @@ A checked milestone means its requirements and verification are complete, not me
 
 ## Current checkpoint
 
-The static scaffold and gated workflows exist. M1 remains open until browser validation. Do not deploy this early build or use it for irreplaceable notes.
+The static scaffold and gated workflows exist. M1 foundation builds and core browser checks pass at root and the repository sub-path. Do not deploy this early build or use it for irreplaceable notes.
 
 ## 2026-12-06 continuation
 
@@ -32,4 +32,4 @@ M2 now has an original mark, self-hosted serif/sans fonts, responsive introducto
 
 ## Current continuation checkpoint
 
-M2–M4 are **not complete**. The workspace now has responsive navigation and a basic Tiptap editor with checklists and tables, create/edit/autosave, list, soft-delete, restore and confirmed permanent deletion, and settings for theme, spellcheck and browser storage status. The v2 schema adds settings/meta and a tested v1 upgrade. Basic revision checks and a save-a-copy path protect against stale writes, but full conflict handling, backups and recovery are missing. Twenty-one tests pass in Vitest/jsdom/fake IndexedDB. Six Playwright tests passed in all four CI projects at commit 7bed268, including WebKit emulation; WebKit cannot run locally. A seventh checklist/table test passes in local Chromium and awaits CI. These tests cover the implemented slice, not the full requested suite. See TESTING.md. Next: confirm CI browser runs, complete M2 visual/accessibility review and M3 durability work, then finish M4 rich editing, safety, attachments, markdown, trash and browser verification before M5.
+M2–M4 are **not complete**. The workspace now has responsive navigation and a basic Tiptap editor with checklists and tables, create/edit/autosave, list, soft-delete, restore and confirmed permanent deletion, and settings for theme, spellcheck and browser storage status. The v2 schema adds settings/meta and a tested v1 upgrade. Basic revision checks and a save-a-copy path protect against stale writes, but full conflict handling, backups and recovery are missing. Thirty-one tests pass in Vitest/jsdom/fake IndexedDB. Six Playwright tests passed in all four CI projects at commit 7bed268, including WebKit emulation; WebKit cannot run locally. A seventh checklist/table test passes in local Chromium and awaits CI. These tests cover the implemented slice, not the full requested suite. See TESTING.md. Next: confirm CI browser runs, complete M2 visual/accessibility review and M3 durability work, then finish M4 rich editing, safety, attachments, markdown, trash and browser verification before M5.

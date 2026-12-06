@@ -10,6 +10,7 @@ import { notes } from '../../database';
 import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
+import { isSafeUrl } from '../../utils/urls';
 
 export interface EditorHandle { flush: () => Promise<boolean>; }
 interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; }
@@ -26,7 +27,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     (state, error) => { setSaveState(state); setFailure(error ?? null); },
   ));
   const editor = useEditor({
-    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { renderWrapper: true } })],
+    extensions: [StarterKit.configure({ link: { isAllowedUri: isSafeUrl, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { renderWrapper: true } })],
     content: record.body.content as JSONContent,
     editorProps: { attributes: { 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } },
     onTransaction: () => setToolbarVersion(version => version + 1),

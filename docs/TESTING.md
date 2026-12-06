@@ -4,7 +4,7 @@ Use Node 26. `npm run check` runs lint, typecheck, Vitest and a root production 
 
 ## What is verified locally
 
-Vitest tests use fake IndexedDB and jsdom, not real browsers. They cover note transactions, stale revisions, daily get-or-create across connections, trash and daily restore collisions, snapshot restore and rollback; v1-to-v2 migration, validated settings and stable device identity; serialized autosave, debounce, max wait and retry; theme selection; and component-level title/body editing, reopen, trash and restore. jsdom geometry methods are stubbed for ProseMirror: this does not verify layout, selection or mobile keyboard behavior.
+Vitest tests use fake IndexedDB and jsdom, not real browsers. They cover note transactions, stale revisions, daily get-or-create across connections, trash and daily restore collisions, snapshot restore and rollback; URL protocol allowlisting; v1-to-v2 migration, validated settings and stable device identity; serialized autosave, debounce, max wait and retry; theme selection; and component-level title/body editing, reopen, trash and restore. jsdom geometry methods are stubbed for ProseMirror: this does not verify layout, selection or mobile keyboard behavior.
 
 ## Browser tests and blockers
 
@@ -15,3 +15,5 @@ The standard Playwright download failed because its CDN is inaccessible. No syst
 Earlier GitHub CI runs failed because the sub-path build was served by a preview server using the root base, producing 404s for JS assets. The Playwright web server now receives the same `BASE_PATH` as the tests. The fixed workflow passed on GitHub Actions at commit 7bed268; subsequent changes require their own run. No Pages deployment was performed.
 
 Local Chromium screenshots with synthetic data were reviewed; a viewport sweep of the editor had no page-level overflow at the ten requested widths. No real-device checks, axe scans, offline/update verification or performance measurements have been completed. Browser pagehide durability and untrusted import handling are not verified. Workflow YAML was parsed with `js-yaml` previously; actionlint could not be downloaded from its release-asset host.
+
+The create/edit/reload/trash/restore Chromium smoke test also passed on a root (`BASE_PATH=/`) build. `npm audit` reported zero vulnerabilities after the table/checklist dependencies were installed.
