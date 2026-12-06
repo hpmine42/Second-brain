@@ -73,3 +73,5 @@ The All notes view can open or create a daily note for a chosen valid local-cale
 ## Navigation and autosave safety checkpoint
 
 Async navigation now locks interaction before flushing the editor and keeps it locked until the new view or note is selected; trash and stale-draft copying use the same lock. This closes a possible loss window where a user could type after a flush but before an asynchronous switch. Failed operations unlock the workspace and leave the draft visible. Delayed IndexedDB and component regression tests were added; this improves M4 safety but does not prove durability under browser termination, crashes or all concurrent operations.
+
+A later CI component failure exposed a second possible race: a delayed older live-query result could replace a freshly saved editor state. Remote content now advances revisions strictly, rejecting older or equal observations; deterministic controller coverage preserves the saved draft while still accepting newer revisions. This complements, rather than replaces, transaction conflict checks.

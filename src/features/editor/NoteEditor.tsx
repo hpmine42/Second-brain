@@ -46,7 +46,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     const subscription = liveQuery(() => notes.get(record.note.id)).subscribe({ next: fresh => {
       if (!fresh || fresh.note.deletedAt !== null) return;
       setFavorite(Boolean(fresh.note.favorite));
-      if (!editor || fresh.note.rev === controller.currentRevision) return;
+      if (!editor || fresh.note.rev <= controller.currentRevision) return;
       const draft = { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText };
       if (controller.acceptRemote(fresh.note.rev, draft)) {
         titleRef.current = fresh.note.title; setTitle(fresh.note.title);

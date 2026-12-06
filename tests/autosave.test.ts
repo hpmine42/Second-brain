@@ -35,6 +35,20 @@ describe('autosave queue', () => {
     expect(await controller.retry()).toBe(true);
     expect(controller.dirty).toBe(false);
   });
+  it('never replaces a saved draft with a stale or equal remote revision', async () => {
+    const write = vi.fn(async (rev: number) => rev + 1);
+    const controller = new AutosaveController(draft('initial'), 1, write, () => {});
+    controller.change(draft('saved'));
+    expect(await controller.flush()).toBe(true);
+    expect(controller.currentRevision).toBe(2);
+    expect(controller.acceptRemote(1, draft('old observation'))).toBe(false);
+    expect(controller.acceptRemote(2, draft('same revision'))).toBe(false);
+    expect(controller.currentDraft.title).toBe('saved');
+    expect(controller.currentRevision).toBe(2);
+    expect(controller.acceptRemote(3, draft('new remote'))).toBe(true);
+    expect(controller.currentDraft.title).toBe('new remote');
+    controller.dispose();
+  });
   it('saves during continuous typing at max wait', async () => {
     vi.useFakeTimers();
     const write = vi.fn(async (rev: number) => rev + 1);

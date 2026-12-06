@@ -50,9 +50,9 @@ export class AutosaveController {
     return true;
   }
   async retry(): Promise<boolean> { this.blocked = false; return this.flush(); }
-  /** Only replace local state when no local edits are waiting or being written. */
+  /** Ignore out-of-order observations and never replace an unsaved local draft. */
   acceptRemote(revision: number, draft: Draft): boolean {
-    if (this.dirty || this.active) return false;
+    if (revision <= this.revision || this.dirty || this.active) return false;
     this.revision = revision; this.draft = draft; return true;
   }
   dispose(): void { clearTimeout(this.delay); clearTimeout(this.maximum); }
