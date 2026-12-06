@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test('creates, edits, reloads, trashes and restores a note', async ({ page }) => {
   await page.goto('./');
@@ -340,4 +341,25 @@ test('quick capture protects a draft from accidental discard and saves a note', 
   await list.getByRole('button', { name: /Captured idea/ }).click();
   await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('First line');
   await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Second line');
+});
+
+
+test('exports the current note as Markdown while offline', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('A "quoted" title');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('An offline thought to export.');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export Markdown' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^note-[0-9a-f-]+\.md$/);
+  const content = await readFile(await download.path(), 'utf8');
+  expect(JSON.parse(content.split('\n')[1]!.slice('title: '.length))).toBe('A "quoted" title');
+  expect(content).toContain('An offline thought to export.');
+  await expect(page.getByText('Markdown download started. Verify the file was saved.')).toBeVisible();
+  await context.setOffline(false);
 });

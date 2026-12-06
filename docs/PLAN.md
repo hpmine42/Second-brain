@@ -36,7 +36,7 @@ M2–M4 are **not complete**. The workspace now has responsive navigation and a 
 
 ## Backup checkpoint
 
-A versioned JSON backup now exports saved notes, bodies, versions and validated editor settings. Imports are validated before an atomic transaction and never overwrite existing notes: ID collisions become copies and active daily-date collisions become regular notes. A backup preview is shown before import. The current format is limited to 25 MB and schema v2; it has no attachments, replace mode, automatic reminders, older-format migration or device theme restoration. Last export indicates a download was started, not that a file was safely saved. This advances M8 but does not complete it.
+A versioned JSON backup now exports saved notes, bodies, versions and validated editor settings. Imports are validated before an atomic transaction and never overwrite existing notes: ID collisions become copies and active daily-date collisions become regular notes. A backup preview is shown before import. The current format is limited to 25 MB and schema v2; it has no attachments, replace mode, automatic reminders, database-schema migration or device theme restoration; format v1 imports are supported as described below. Last export indicates a download was started, not that a file was safely saved. This advances M8 but does not complete it.
 
 ## Search checkpoint
 
@@ -61,3 +61,7 @@ Notes can be starred in the editor and filtered in All notes. Favorite metadata 
 ## Quick capture checkpoint
 
 All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. There is no dedicated inbox, background capture, sharing extension or persistent unsaved draft. M7 remains open.
+
+## Markdown export checkpoint
+
+The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Markdown import, bulk export and attachment support remain open; M4 is incomplete.

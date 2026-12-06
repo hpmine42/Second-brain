@@ -39,3 +39,7 @@ Repository tests cover concurrent favorite and content updates and trash/restore
 ## Quick capture checkpoint
 
 Component tests exercise confirmation before discard, multiline persistence, and retaining text after a simulated storage failure. The Playwright scenario verifies the same save/cancel flow and prior-note preservation in desktop/mobile Chromium. Browser termination, pagehide behavior, physical mobile devices and a dedicated inbox are not verified or implemented. GitHub Actions pull-request run 47688174461 passed across all browser projects, but the companion push run 47688167877 failed in Playwright; its logs and artifact download are blocked locally, so the cause remains under investigation. The GitHub reporter is enabled to expose future failures as annotations.
+
+## Markdown export checkpoint
+
+Unit tests cover headings, formatting, links, checklists, simple tables, safely encoded titles and rejection of unsafe/unknown content. A desktop/mobile Chromium test checks offline download and the current title/body. Two initial assertions were corrected: table output pads columns, and the downloaded YAML title must be decoded as a JSON string rather than compared to an incorrectly escaped literal. This verifies the tested examples, not full Markdown round-trip fidelity or other applications' interpretation. CI and real-device download handling remain to be checked.

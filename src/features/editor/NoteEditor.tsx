@@ -20,6 +20,8 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [failure, setFailure] = useState<unknown>(null);
   const [actionError, setActionError] = useState('');
+  const [exportStatus, setExportStatus] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [favorite, setFavorite] = useState(Boolean(record.note.favorite));
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [, setToolbarVersion] = useState(0);
@@ -62,6 +64,21 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     window.addEventListener('pagehide', pagehide);
     return () => { window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('pagehide', pagehide); controller.dispose(); };
   }, [controller]);
+  async function downloadMarkdown() {
+    const draft = controller.currentDraft;
+    setExporting(true); setExportStatus(''); setActionError('');
+    try {
+      const { exportMarkdown } = await import('../markdown/exportMarkdown');
+      const contents = exportMarkdown(draft.title, draft.content);
+      const url = URL.createObjectURL(new Blob([contents], { type: 'text/markdown;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `note-${record.note.id}.md`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setExportStatus('Markdown download started. Verify the file was saved.');
+    } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not export this note as Markdown.'); }
+    finally { setExporting(false); }
+  }
   async function toggleFavorite() {
     setFavoriteBusy(true); setActionError('');
     try { await notes.toggleFavorite(record.note.id); }
@@ -121,6 +138,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
     <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
+      <div className="markdown-export"><button type="button" className="text-button" disabled={exporting} onClick={() => void downloadMarkdown()}>{exporting ? 'Preparing Markdown…' : 'Export Markdown'}</button><span>For sharing; formatting may change. Use JSON backups for recovery.</span>{exportStatus && <span role="status">{exportStatus}</span>}</div>
       {editor?.isActive('table') && <div className="table-toolbar" role="toolbar" aria-label="Table actions">
         <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
       </div>}
