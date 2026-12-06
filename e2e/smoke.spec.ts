@@ -262,3 +262,28 @@ test('a trashed daily date collision can be recovered as a regular note', async 
   await list.getByRole('button', { name: /Original daily/ }).click();
   await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Old daily contents');
 });
+
+test('history refuses to replace a newer edit from another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Shared before history');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Shared before history/ }).click();
+  await page.getByRole('button', { name: 'Note history' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /Untitled note/ }).click();
+  const otherTitle = other.getByRole('textbox', { name: 'Note title' });
+  await otherTitle.fill('Other tab wins');
+  await otherTitle.blur();
+  await expect(other.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await expect(page.locator('input[aria-label="Note title"]')).toHaveValue('Other tab wins');
+  await dialog.getByRole('button', { name: 'Restore this version' }).click();
+  await dialog.getByRole('button', { name: 'Confirm restore' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('changed in another window');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Other tab wins');
+  await other.close();
+});
