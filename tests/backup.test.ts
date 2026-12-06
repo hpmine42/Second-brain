@@ -26,17 +26,30 @@ describe('backup', () => {
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
   });
-  it('round-trips favorites in v2 and accepts old v1 backups', async () => {
+  it('round-trips pins and favorites in v3 and accepts strict v1 and v2 backups', async () => {
     const repository = new NotesRepository(source);
     const note = await repository.create('Starred');
     await repository.toggleFavorite(note.id);
+    await repository.togglePinned(note.id);
     const current = await new BackupRepository(source).export('system');
-    expect(current.formatVersion).toBe(2);
+    expect(current.formatVersion).toBe(3);
     await new BackupRepository(destination).importCopies(current);
     expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
-    const legacyNotes = current.notes.map(item => { const old = { ...item }; if ('favorite' in old) delete old.favorite; return old; });
+    expect((await new NotesRepository(destination).get(note.id))?.note.pinned).toBe(true);
+    const v2Notes = current.notes.map(item => { const old = { ...item }; if ('pinned' in old) delete old.pinned; return old; });
+    const v2 = { ...current, formatVersion: 2, notes: v2Notes };
+    expect(parseBackup(JSON.stringify(v2)).formatVersion).toBe(2);
+    const v2Result = await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v2)));
+    expect(v2Result.copied).toBe(1);
+    const v2Copy = (await new NotesRepository(destination).list()).find(item => item.id !== note.id)!;
+    expect(v2Copy.favorite).toBe(true);
+    expect(v2Copy.pinned).toBeUndefined();
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 2 }))).toThrow();
+    const legacyNotes = v2Notes.map(item => { const old = { ...item }; if ('favorite' in old) delete old.favorite; return old; });
     const legacy = { ...current, formatVersion: 1, notes: legacyNotes };
     expect(parseBackup(JSON.stringify(legacy)).formatVersion).toBe(1);
+    expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(legacy)))).copied).toBe(1);
+    expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, pinned: 'yes' })) }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 1 }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 999 }))).toThrow();
   });

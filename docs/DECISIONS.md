@@ -63,3 +63,7 @@ Use Vite PWA/Workbox production precaching scoped to the configured base path, i
 ## 009 — Favorites and backup format v2
 
 Favorite is optional metadata on the existing note record (absent means false), so old IndexedDB records need no migration. Transactional toggles do not increment the content revision; content saves read and preserve the latest metadata in the same transaction. The live query remains the source of truth. Backup format v2 includes favorites, while strictly validated v1 exports remain readable. Older builds reject v2 rather than silently dropping the new field. This does not implement collections, tags, pins or bulk actions.
+
+## 010 — Pinned note metadata and backup format v3
+
+Pins are optional per-note metadata, defaulting to false. Toggles read and write the current record in an IndexedDB transaction without changing its content revision; content writes read the latest metadata inside their own transaction. This avoids unrelated conflicts and preserves pins through concurrent saves, trash and restore. Stable grouping keeps last-updated ordering within each pin group. Backup format v3 strictly validates and preserves pins, while v1/v2 imports remain supported; previous app versions reject v3 exports rather than silently discard pins and can fail to export a shared database containing pins. Users should update all tabs before backing up. No custom ordering or pin-only filter is implemented.

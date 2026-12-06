@@ -234,4 +234,19 @@ describe('workspace', () => {
     } finally { spy.mockRestore(); }
   });
 
+  it('reports a failed pin change without losing the open draft', async () => {
+    const note = await notes.create('Pin failure');
+    const failure = vi.spyOn(notes, 'togglePinned').mockRejectedValueOnce(new Error('storage error'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Pin failure/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Important draft' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Pin note' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Could not update this pin');
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Important draft');
+      expect((await notes.get(note.id))?.note.pinned).not.toBe(true);
+    } finally { failure.mockRestore(); }
+  });
+
 });

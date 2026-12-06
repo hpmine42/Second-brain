@@ -57,7 +57,7 @@ export class NotesRepository {
   }
 
   async list(): Promise<Note[]> {
-    return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null);
+    return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }
 
   /** Favorite is independent of document revisions: concurrent edits retain this metadata. */
@@ -66,6 +66,17 @@ export class NotesRepository {
       const note = await this.db.notes.get(id);
       if (!note || note.deletedAt !== null) throw new NoteUnavailable();
       const updated = { ...note, favorite: !note.favorite };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
+  /** Pin state is independent of document revisions, just like favorites. */
+  async togglePinned(id: string): Promise<Note> {
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...note, pinned: !note.pinned };
       await this.db.notes.put(updated);
       return updated;
     });

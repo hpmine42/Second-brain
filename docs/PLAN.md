@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
-- [ ] M5 — **partial:** favorites and a local favorites filter; collections, tags, pins and bulk organization remain.
+- [ ] M5 — **partial:** favorites, a local favorites filter and pins; collections, tags and bulk organization remain.
 - [ ] M6 — internal links, backlinks, related notes and graph.
 - [ ] M7 — **partial:** search, capture, daily notes and dashboard.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -56,7 +56,7 @@ The editor now exposes saved snapshots, a plain-text preview and explicit restor
 
 ## Favorites checkpoint
 
-Notes can be starred in the editor and filtered in All notes. Favorite metadata is stored with each note and survives trash/restore, reload, cross-tab updates and backup import/export. Favorite changes are transactional and independent of content revisions, so a concurrent content save preserves the flag. Backup format v2 stores the optional flag; v1 backups remain importable, while older app builds cannot read v2 exports. No database migration is required for this optional field. M5 remains incomplete; tags, collections, pins and bulk actions are not yet present.
+Notes can be starred in the editor and filtered in All notes. Favorite metadata is stored with each note and survives trash/restore, reload, cross-tab updates and backup import/export. Favorite changes are transactional and independent of content revisions, so a concurrent content save preserves the flag. Backup format v2 stores the optional flag; v1 backups remain importable, while older app builds cannot read v2 exports. No database migration is required for this optional field. At that checkpoint, tags, collections, pins and bulk actions were not yet present; see the later pins checkpoint.
 
 ## Quick capture checkpoint
 
@@ -75,3 +75,7 @@ The All notes view can open or create a daily note for a chosen valid local-cale
 Async navigation now locks interaction before flushing the editor and keeps it locked until the new view or note is selected; trash and stale-draft copying use the same lock. This closes a possible loss window where a user could type after a flush but before an asynchronous switch. Failed operations unlock the workspace and leave the draft visible. Delayed IndexedDB and component regression tests were added; this improves M4 safety but does not prove durability under browser termination, crashes or all concurrent operations.
 
 A later CI component failure exposed a second possible race: a delayed older live-query result could replace a freshly saved editor state. Remote content now advances revisions strictly, rejecting older or equal observations; deterministic controller coverage preserves the saved draft while still accepting newer revisions. This complements, rather than replaces, transaction conflict checks.
+
+## Pinned notes checkpoint
+
+Active notes can be pinned from the editor and sort before unpinned notes in All notes (including the favorites filter); within each group the existing last-updated order is retained. Pins are optional metadata, independent of the content revision and preserved through concurrent saves, trash/restore and JSON backup. The transactional toggle and live queries keep changes visible in other tabs. Backup format v3 preserves pins and favorites and still imports strict v1/v2 backups; earlier builds reject v3. Old tabs may fail to export a database containing pins until updated. This does not add custom ordering, collections, tags, bulk actions or pin filtering. M5 remains incomplete.

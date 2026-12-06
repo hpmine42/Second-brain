@@ -15,6 +15,8 @@ export interface Note {
   rev: number;
   /** Absent on older records and equivalent to false. */
   favorite?: boolean;
+  /** Pinned notes sort ahead of other active notes; absent means false. */
+  pinned?: boolean;
 }
 export interface NoteBody {
   noteId: string;

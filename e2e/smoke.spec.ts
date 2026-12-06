@@ -427,3 +427,34 @@ test('the editor is locked until a delayed note switch completes', async ({ page
   await expect(list.getByRole('button', { name: /Original title/ })).toBeVisible();
   await expect(list.getByRole('button', { name: /New title/ })).toBeVisible();
 });
+
+test('pinned notes sort first and follow changes across tabs', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('First pinned note');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await page.getByRole('button', { name: 'Pin note' }).click();
+  await expect(page.getByRole('button', { name: 'Unpin note' })).toHaveAttribute('aria-pressed', 'true');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Second newer note');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  const rows = page.getByRole('region', { name: 'All notes' }).locator('.note-list > button');
+  await expect(rows.first()).toContainText('First pinned note');
+  await page.reload();
+  await expect(rows.first()).toContainText('First pinned note');
+  await rows.first().click();
+  await expect(page.getByRole('button', { name: 'Unpin note' })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /First pinned note/ }).click();
+  await other.getByRole('button', { name: 'Unpin note' }).click();
+  await expect(page.getByRole('button', { name: 'Pin note' })).toBeVisible();
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await expect(rows.first()).toContainText('Second newer note');
+  await other.close();
+});

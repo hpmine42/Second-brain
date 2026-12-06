@@ -88,6 +88,27 @@ describe('notes repository', () => {
     await notes.restore(note.id, updated!.note.rev + 1);
     expect((await notes.get(note.id))?.note.favorite).toBe(true);
   });
+  it('sorts pins before other notes and preserves them across saves, trash and restore', async () => {
+    const first = await notes.create('Pinned');
+    const second = await notes.create('Recent');
+    await db.notes.update(first.id, { updatedAt: 10 });
+    await db.notes.update(second.id, { updatedAt: 20 });
+    await Promise.all([
+      notes.togglePinned(first.id),
+      notes.save(first.id, first.rev, 'Pinned edited', { type: 'doc' }, 'text'),
+    ]);
+    await db.notes.update(first.id, { updatedAt: 10 });
+    const saved = await notes.get(first.id);
+    expect(saved?.note.pinned).toBe(true);
+    expect(saved?.note.rev).toBe(first.rev + 1);
+    expect((await notes.list()).map(note => note.id)).toEqual([first.id, second.id]);
+    await notes.trash(first.id, saved!.note.rev);
+    await expect(notes.togglePinned(first.id)).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.restore(first.id, saved!.note.rev + 1);
+    expect((await notes.get(first.id))?.note.pinned).toBe(true);
+    await notes.togglePinned(first.id);
+    expect((await notes.get(first.id))?.note.pinned).toBe(false);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();
