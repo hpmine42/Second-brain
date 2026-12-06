@@ -55,3 +55,7 @@
 **Decision:** Build a disposable MiniSearch index in a dedicated worker only while Search is open. Observe note metadata with Dexie liveQuery, fetch bodies for changed revisions, and progressively send them to the worker. Cap displayed matches at 100.
 
 **Consequences:** This currently scans metadata when notes change and rebuilds after reopening Search; it does not yet meet the 5,000-note indexed-query/performance target, nor does it cover tags, collections, filters or query highlighting. No note text is transmitted over the network.
+
+## 008 — Offline shell and controlled updates (partial M9)
+
+Use Vite PWA/Workbox production precaching scoped to the configured base path, including lazy chunks and local fonts/icons; no runtime third-party caches. Do not auto-reload on service-worker activation: another tab can activate a new worker while this tab has an unsaved draft. Each tab instead asks the user to save and reload, freezes interaction while flushing its editor, and refuses reload if that flush fails. Other old tabs may lose access to old lazy assets after cache cleanup and should update while online. This does not coordinate drafts between tabs beyond existing optimistic revisions and conflict UI. Node build-time `glob` is overridden to v15 because Workbox's glob v11 currently has moderate audit advisories; build and browser tests exercise the override, and it should be revisited when Workbox updates its own dependency.

@@ -8,7 +8,7 @@ test('creates, edits, reloads, trashes and restores a note', async ({ page }) =>
   const body = page.getByRole('textbox', { name: 'Note body' });
   await body.fill('A sentence to remember.');
   await body.press('Tab');
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   await page.reload();
   await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /A useful thought/ }).click();
   await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('A useful thought');
@@ -38,7 +38,7 @@ test('normal use makes no external requests', async ({ page, baseURL }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Create note' }).click();
   await page.getByRole('textbox', { name: 'Note title' }).fill('Local only');
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   expect(external).toEqual([]);
 });
 
@@ -64,14 +64,14 @@ test('a clean editor follows changes from another tab', async ({ page, context }
   const firstTitle = page.getByRole('textbox', { name: 'Note title' });
   await firstTitle.fill('Shared thought');
   await firstTitle.blur();
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   const other = await context.newPage();
   await other.goto('./');
   await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Shared thought/ }).click();
   await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Shared thought');
   await firstTitle.fill('Updated in first tab');
   await firstTitle.blur();
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Updated in first tab');
   await other.close();
 });
@@ -82,7 +82,7 @@ test('a stale draft can be saved as a copy without overwriting the other tab', a
   const firstTitle = page.getByRole('textbox', { name: 'Note title' });
   await firstTitle.fill('Original');
   await firstTitle.blur();
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   const other = await context.newPage();
   await other.goto('./');
   await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Original/ }).click();
@@ -96,7 +96,7 @@ test('a stale draft can be saved as a copy without overwriting the other tab', a
   });
   await firstTitle.fill('First version');
   await firstTitle.blur();
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   await expect(other.getByRole('alert').filter({ hasText: 'changed in another window' })).toBeVisible();
   await other.getByRole('button', { name: 'Save draft as a new note' }).click();
   await expect(other.getByRole('textbox', { name: 'Note title' })).toHaveValue('Second draft');
@@ -122,7 +122,7 @@ test('checklists and tables can be edited and survive reload', async ({ page }) 
   await page.getByRole('button', { name: 'Add row', exact: true }).click();
   await expect(page.locator('.note-prose table tr')).toHaveCount(4);
   await page.getByRole('textbox', { name: 'Note title' }).focus();
-  await expect(page.getByRole('status')).toHaveText('Saved locally');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   await page.reload();
   await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Structured note/ }).click();
   await expect(page.locator('.note-prose table tr')).toHaveCount(4);
@@ -170,4 +170,28 @@ test('search finds body text and updates after edits and trash', async ({ page }
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('searchbox', { name: 'Search notes' }).fill('orchid');
   await expect(page.getByText('No notes found.')).toBeVisible();
+});
+
+test('manifest resolves under the base and cached app works offline', async ({ page, context, baseURL }) => {
+  await page.goto('./');
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(manifestHref).toBeTruthy();
+  const manifestURL = new URL(manifestHref!, baseURL);
+  const response = await page.request.get(manifestURL.href);
+  const manifest = await response.json() as { start_url: string; scope: string; icons: { src: string }[] };
+  expect(new URL(manifest.start_url, manifestURL).href).toBe(baseURL);
+  expect(new URL(manifest.scope, manifestURL).href).toBe(baseURL);
+  expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Offline thought');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('A thought saved without a connection.');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('connection');
+  await expect(page.getByRole('button', { name: /Offline thought/ })).toBeVisible();
+  await context.setOffline(false);
 });
