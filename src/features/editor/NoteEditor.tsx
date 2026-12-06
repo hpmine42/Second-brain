@@ -11,6 +11,7 @@ import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
 import { isSafeUrl } from '../../utils/urls';
+import { VersionHistory } from '../history/VersionHistory';
 
 export interface EditorHandle { flush: () => Promise<boolean>; }
 interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; }
@@ -63,6 +64,29 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     try { await notes.trash(record.note.id, controller.currentRevision); onTrashed(); }
     catch { setActionError('Could not move this note to trash. It may have changed in another window.'); }
   }
+  async function prepareHistory(): Promise<number | null> {
+    setActionError('');
+    if (!await controller.flush()) { setActionError('Your note could not be saved. Resolve the save error before opening history.'); return null; }
+    return controller.currentRevision;
+  }
+  async function restoreVersion(versionId: string, expectedRev: number) {
+    if (!await controller.flush()) throw new Error('Your draft could not be saved. Close history and resolve the save error before restoring.');
+    if (controller.currentRevision !== expectedRev) throw new Error('This note changed in another window. Close history and review the latest note before trying again.');
+    let fresh: { note: Note; body: NoteBody };
+    try { fresh = await notes.restoreVersion(record.note.id, versionId, expectedRev); }
+    catch (error) {
+      if (error instanceof RevisionConflict) throw new Error('This note changed in another window. Close history and review the latest note before trying again.');
+      throw new Error('Could not restore this version. The current note was not replaced.');
+    }
+    if (fresh.note.rev > controller.currentRevision) {
+      if (controller.acceptRemote(fresh.note.rev, { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText })) {
+        titleRef.current = fresh.note.title; setTitle(fresh.note.title);
+        editor?.commands.setContent(fresh.body.content as JSONContent, { emitUpdate: false });
+      } else {
+        setActionError('The version was restored, but this window has a newer unsaved draft. Keep a copy if a save conflict appears.');
+      }
+    }
+  }
   async function keepCopy() {
     setActionError('');
     try { const draft = controller.currentDraft; const copy = await notes.createFromDraft(draft.title, draft.content, draft.plainText); onCopy(copy.id); }
@@ -82,7 +106,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     { label: 'Redo', icon: Redo2, action: () => editor.chain().focus().redo().run(), active: false },
   ] : [];
   return <section className="editor-panel" aria-label="Note editor">
-    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Back to notes" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Note save status">{saveState === 'saved' ? 'Saved locally' : saveState === 'failed' ? 'Save failed' : 'Saving…'}</div><button type="button" className="icon-button danger-action" aria-label="Move note to trash" onClick={() => void trash()}><Trash2 size={18}/></button></div>
+    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Back to notes" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Note save status">{saveState === 'saved' ? 'Saved locally' : saveState === 'failed' ? 'Save failed' : 'Saving…'}</div><VersionHistory noteId={record.note.id} onPrepare={prepareHistory} onRestore={restoreVersion}/><button type="button" className="icon-button danger-action" aria-label="Move note to trash" onClick={() => void trash()}><Trash2 size={18}/></button></div>
     {saveState === 'failed' && <div className="error-banner" role="alert"><strong>{failure instanceof RevisionConflict ? 'This note changed in another window.' : 'Your changes could not be saved.'}</strong><p>Your draft is still in this window. {failure instanceof RevisionConflict ? 'Keep it as a new note to avoid overwriting the other version.' : 'Check browser storage and try again, or copy the text below before leaving.'}</p><div className="error-actions">{!(failure instanceof RevisionConflict) && <button className="button secondary" onClick={() => void controller.retry()}>Retry save</button>}<button className="button secondary" onClick={() => void keepCopy()}>Save draft as a new note</button></div><label>Draft text<textarea readOnly value={`${controller.currentDraft.title}\n\n${controller.currentDraft.plainText}`} /></label></div>}
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
     <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />

@@ -31,7 +31,7 @@ export function App() {
   useEffect(() => { void preferences.initialize().catch(() => setError('Local storage could not be opened. Your browser may be blocking IndexedDB.')); }, []);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if (!updating && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!updating && !document.querySelector('[role="dialog"]') && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         void (async () => {
           if (editorRef.current && !await editorRef.current.flush()) { setError('Your note has unsaved changes. Resolve the save error before leaving.'); return; }

@@ -69,4 +69,36 @@ describe('workspace', () => {
     await waitFor(async () => expect((await notes.list()).filter(note => note.kind === 'daily')).toHaveLength(1));
   });
 
+  it('previews a snapshot, confirms restore, and preserves the current note in history', async () => {
+    const original = await notes.create('First title');
+    await notes.save(original.id, original.rev, 'Current title', { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Current content' }] }] }, 'Current content');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Current title/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Note history' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: /First title/ }));
+    expect((await notes.get(original.id))?.note.title).toBe('Current title');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore this version' }));
+    expect((await notes.get(original.id))?.note.title).toBe('Current title');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restore' }));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('First title'));
+    expect((await notes.listVersions(original.id)).some(version => version.title === 'Current title')).toBe(true);
+  });
+
+  it('does not restore over another tab’s change while history is open', async () => {
+    const original = await notes.create('Earlier');
+    const current = await notes.save(original.id, original.rev, 'Current', { type: 'doc', content: [{ type: 'paragraph' }] }, '');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Current/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Note history' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Earlier/ }));
+    await notes.save(original.id, current.rev, 'Other tab wins', { type: 'doc', content: [{ type: 'paragraph' }] }, '');
+    await waitFor(() => expect((document.querySelector('input[aria-label="Note title"]') as HTMLInputElement).value).toBe('Other tab wins'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore this version' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restore' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('changed in another window');
+    expect((await notes.get(original.id))?.note.title).toBe('Other tab wins');
+  });
+
 });

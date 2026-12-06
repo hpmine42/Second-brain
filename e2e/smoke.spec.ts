@@ -203,8 +203,8 @@ test('today opens a single local daily note and saves the previous note', async 
   if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   const todayTitle = page.getByRole('textbox', { name: 'Note title' });
+  await expect(todayTitle).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   const date = await todayTitle.inputValue();
-  expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await page.getByRole('textbox', { name: 'Note body' }).fill('A daily thought');
   await page.getByRole('textbox', { name: 'Note title' }).focus();
   await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
@@ -217,4 +217,27 @@ test('today opens a single local daily note and saves the previous note', async 
   await other.close();
   await page.reload();
   await expect(page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Pending before daily/ })).toBeVisible();
+});
+
+test('history restores a snapshot only after confirmation and preserves the previous note', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Before history restore');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('Keep this content');
+  await page.getByRole('textbox', { name: 'Note title' }).focus();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  await page.getByRole('button', { name: 'Note history' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /Untitled note/ }).click();
+  await dialog.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title', includeHidden: true })).toHaveValue('Before history restore');
+  await dialog.getByRole('button', { name: 'Confirm restore' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('button', { name: 'Note history' }).click();
+  await dialog.getByRole('button', { name: /Before history restore/ }).click();
+  await expect(dialog.getByText('Keep this content')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Restore this version' }).click();
+  await dialog.getByRole('button', { name: 'Confirm restore' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Before history restore');
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Keep this content');
 });

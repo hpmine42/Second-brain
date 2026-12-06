@@ -49,3 +49,7 @@ M9 has begun but is not complete. Production builds generate a subpath-scoped Wo
 ## Daily-note checkpoint
 
 The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored while its date is occupied. Date navigation, a daily calendar, inbox and capture workflows remain unimplemented; M7 is still open.
+
+## History checkpoint
+
+The editor now exposes saved snapshots, a plain-text preview and explicit restore confirmation. Before opening history the current draft is flushed; restoring checks the same revision seen on opening and atomically snapshots the previous saved note before replacement. Changes from another tab cause restore to be refused. Snapshots are periodic rather than a record of every keystroke; the normal edit path prunes older snapshots, while trash/restore snapshots can temporarily exceed the nominal 50. History is local to this browser, is deleted with permanent deletion, and is not a substitute for an external backup. M8 remains partial: recovery, complete import/restore and broader durability checks are still needed.

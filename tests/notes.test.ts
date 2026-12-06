@@ -54,8 +54,19 @@ describe('notes repository', () => {
     const version = (await db.versions.where('noteId').equals(original.id).toArray())[0];
     expect(version).toBeDefined();
     const restored = await notes.restoreVersion(original.id, version!.id, edited.rev);
-    expect(restored.title).toBe('Initial');
+    expect(restored.note.title).toBe('Initial');
     expect((await db.versions.where('noteId').equals(original.id).toArray()).map(v => v.title)).toContain('Edited');
+  });
+  it('rejects stale restores and leaves the winning note and history untouched', async () => {
+    const note = await notes.create('First');
+    const saved = await notes.save(note.id, note.rev, 'Second', { type: 'doc' }, 'current');
+    const version = (await notes.listVersions(note.id))[0]!;
+    const updated = await notes.save(note.id, saved.rev, 'Other tab', { type: 'doc' }, 'winner');
+    const before = await notes.listVersions(note.id);
+    await expect(notes.restoreVersion(note.id, version.id, saved.rev)).rejects.toBeInstanceOf(RevisionConflict);
+    expect((await notes.get(note.id))?.note.rev).toBe(updated.rev);
+    expect((await notes.get(note.id))?.note.title).toBe('Other tab');
+    expect(await notes.listVersions(note.id)).toEqual(before);
   });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();

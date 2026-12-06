@@ -57,6 +57,10 @@ export class NotesRepository {
     return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null);
   }
 
+  async listVersions(id: string): Promise<NoteVersion[]> {
+    return (await this.db.versions.where('noteId').equals(id).toArray()).sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+  }
+
   async listTrash(): Promise<Note[]> {
     return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt !== null);
   }
@@ -133,7 +137,7 @@ export class NotesRepository {
     });
   }
 
-  async restoreVersion(id: string, versionId: string, expectedRev: number): Promise<Note> {
+  async restoreVersion(id: string, versionId: string, expectedRev: number): Promise<{ note: Note; body: NoteBody }> {
     return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, async () => {
       const note = await this.db.notes.get(id);
       const body = await this.db.noteBodies.get(id);
@@ -142,9 +146,10 @@ export class NotesRepository {
       if (note.rev !== expectedRev) throw new RevisionConflict();
       await this.snapshot(note, body, 'restore');
       const updated: Note = { ...note, title: version.title, excerpt: version.plainText.slice(0, 180), updatedAt: Date.now(), rev: note.rev + 1 };
-      await this.db.noteBodies.put({ noteId: id, content: version.content, plainText: version.plainText, contentVersion: 1 });
+      const restoredBody: NoteBody = { noteId: id, content: version.content, plainText: version.plainText, contentVersion: 1 };
+      await this.db.noteBodies.put(restoredBody);
       await this.db.notes.put(updated);
-      return updated;
+      return { note: updated, body: restoredBody };
     });
   }
 
