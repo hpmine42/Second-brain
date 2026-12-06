@@ -1,8 +1,8 @@
 # SECOND BRAIN
 
-> **Early development — not usable as a personal knowledge base.** This branch contains an early working note editor, not the finished product. Backups and recovery do not exist yet; do not use it for irreplaceable information or deploy it. See [the living plan](docs/PLAN.md).
+> **Early development — not usable as a personal knowledge base.** This branch contains an early working note editor, not the finished product. Backup and recovery are limited; do not use it for irreplaceable information or deploy it. See [the living plan](docs/PLAN.md).
 
-The intended product is a local-first personal knowledge base. No account or backend is planned. The early workspace can create, edit and autosave simple rich-text notes, move them to trash and restore them, and change theme and spellcheck settings. Core flows have component tests and browser tests including WebKit emulation in CI; real devices have not been verified. Backup, PWA/offline installation, search, and most requested features are **not implemented**.
+The intended product is a local-first personal knowledge base. No account or backend is planned. The early workspace can create, edit and autosave simple rich-text notes, move them to trash and restore them, and change theme and spellcheck settings. Core flows have component tests and browser tests including WebKit emulation in CI; real devices have not been verified. A limited JSON backup/import is available under Settings. PWA/offline installation, search, and most requested features are **not implemented**.
 
 ## Development
 
@@ -21,7 +21,7 @@ The E2E configuration expects a build at `/Second-brain/`; use `BASE_PATH` for a
 
 ## Planned privacy and storage model
 
-The planned app will store data in a uniquely named IndexedDB database in the browser, not in this repository. Data is **not encrypted at rest**, will not sync across devices or browsers, and can be cleared or evicted by the browser. iOS users should install the app to the Home Screen once it supports installation. Regular backups will be essential; backup functionality does not yet exist. A public static site does not automatically publish local notes, but all GitHub Pages sites on the same `USERNAME.github.io` origin share storage: another site on that origin could potentially read it. Use a dedicated account or custom domain for stronger isolation. There is no telemetry in the current app.
+The planned app will store data in a uniquely named IndexedDB database in the browser, not in this repository. Data is **not encrypted at rest**, will not sync across devices or browsers, and can be cleared or evicted by the browser. iOS users should install the app to the Home Screen once it supports installation. Regular backups are essential; download a JSON backup in Settings and verify that the file was saved. Import validates the file and adds notes without overwriting existing ones: matching IDs become copies, and colliding daily notes become regular notes. Existing settings and the current theme are not replaced. Replace-all, automatic reminders, attachment backup, Markdown export and encrypted backup are not implemented. The current format has a 25 MB limit and only supports the current schema. A public static site does not automatically publish local notes, but all GitHub Pages sites on the same `USERNAME.github.io` origin share storage: another site on that origin could potentially read it. Use a dedicated account or custom domain for stronger isolation. There is no telemetry in the current app.
 
 ## GitHub Pages (do not deploy this incomplete build)
 

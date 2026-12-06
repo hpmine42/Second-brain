@@ -128,3 +128,25 @@ test('checklists and tables can be edited and survive reload', async ({ page }) 
   await expect(page.locator('.note-prose table tr')).toHaveCount(4);
   await expect(page.locator('.note-prose input[type=checkbox]')).toBeChecked();
 });
+
+test('exports a backup, previews it and imports copies without overwriting', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Backup example');
+  await page.getByRole('textbox', { name: 'Note body' }).fill('A saved thought.');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download backup' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  await page.locator('#backup-file').setInputFiles(path!);
+  await expect(page.getByText('Backup preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Import notes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Imported 1 notes' })).toBeVisible();
+  await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  await expect(page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Backup example/ })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.locator('#backup-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{broken') });
+  await expect(page.getByRole('alert').filter({ hasText: 'not a valid JSON backup' })).toBeVisible();
+});

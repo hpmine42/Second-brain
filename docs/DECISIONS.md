@@ -39,3 +39,11 @@
 **Decision:** Store only the appearance preference in namespaced localStorage and apply it in a tiny synchronous bootstrap; actual application content will stay in IndexedDB.
 
 **Consequences:** The setting is device/browser-local and must be handled separately by future backups. Storage failures fall back to the system theme.
+
+## 006 — non-destructive backup import before replace mode
+
+**Context:** The existing app could not be backed up at all, and a replace operation can discard writes made in another tab after a safety download. The schema currently has no attachment tables.
+
+**Decision:** Implement a bounded, versioned JSON export of the tables that exist and a validated, transactional import that never overwrites notes. Imported ID collisions become copies; duplicate active dailies are converted to regular notes. Preserve current local settings and device identity. Report that a download was initiated, not that a file is safely stored.
+
+**Consequences:** This is useful for manual transfer and recovery into an empty database but is not the specified newer-wins merge or destructive replace. Replace mode, safety snapshots coordinated with other tabs, older/newer schema migration, attachments, sharing and reminder policies remain unfinished. Do not imply a downloaded backup contains unsaved drafts from other windows.
