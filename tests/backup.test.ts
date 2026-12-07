@@ -35,9 +35,11 @@ describe('backup', () => {
     await repository.setInbox(note.id, true);
     const dangling = crypto.randomUUID();
     await source.notes.update(note.id, { links: [dangling] });
-    const current = await new BackupRepository(source).export('system');
-    expect(current.formatVersion).toBe(6);
-    await new BackupRepository(destination).importCopies(current);
+    const exported = await new BackupRepository(source).export('system');
+    expect(exported.formatVersion).toBe(7);
+    const current = { format: exported.format, schemaVersion: 2, formatVersion: 6, appVersion: exported.appVersion, exportedAt: exported.exportedAt, counts: { notes: exported.counts.notes, bodies: exported.counts.bodies, versions: exported.counts.versions }, notes: exported.notes, bodies: exported.bodies, versions: exported.versions, settings: exported.settings, theme: exported.theme, meta: exported.meta };
+    expect(parseBackup(JSON.stringify(current)).formatVersion).toBe(6);
+    await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(current)));
     expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.pinned).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.tags).toEqual(['Research']);

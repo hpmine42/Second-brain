@@ -23,7 +23,7 @@ export class PreferencesRepository {
       const id = crypto.randomUUID();
       await this.db.meta.put({ key: 'deviceId', value: id });
       await this.db.meta.put({ key: 'installedAt', value: Date.now() });
-      await this.db.meta.put({ key: 'schemaVersion', value: 2 });
+      await this.db.meta.put({ key: 'schemaVersion', value: 3 });
       return id;
     });
   }

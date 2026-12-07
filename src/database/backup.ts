@@ -8,6 +8,7 @@ import { BrainDatabase, type Note, type NoteBody, type NoteVersion } from './sch
 import { isSafeUrl } from '../utils/urls';
 import { isCalendarDate } from './notes';
 import { MAX_TAGS, MAX_TAG_LENGTH, validTags } from './tags';
+import { decodeBytes, encodeBytes, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_NOTE, validAttachmentName } from './attachments';
 
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 const id = z.string().uuid();
@@ -22,6 +23,7 @@ const noteV5Schema = noteV4Schema.extend({ inbox: z.boolean().optional() });
 const noteV6Schema = noteV5Schema.extend({ links: z.array(id).max(100).refine(links => new Set(links).size === links.length).optional() });
 const bodySchema = z.object({ noteId: id, content: z.unknown(), plainText: text, contentVersion: z.literal(1) }).strict();
 const versionSchema = z.object({ id, noteId: id, title, content: z.unknown(), plainText: text, createdAt: time, reason: z.enum(['edit', 'trash', 'restore']) }).strict();
+const attachmentSchema = z.object({ id, noteId: id, name: z.string().refine(validAttachmentName), mime: z.string().max(120).regex(/^[\x20-\x7e]*$/), size: z.number().int().nonnegative().max(MAX_ATTACHMENT_BYTES), createdAt: time, data: z.string().max(4 * Math.ceil(MAX_ATTACHMENT_BYTES / 3)) }).strict();
 const settingsSchema = z.object({ spellcheck: z.boolean() }).strict();
 const backupFields = {
   format: z.literal('second-brain-backup'), schemaVersion: z.literal(2), appVersion: z.string().max(50), exportedAt: time,
@@ -37,9 +39,11 @@ const backupSchema = z.discriminatedUnion('formatVersion', [
   z.object({ ...backupFields, formatVersion: z.literal(4), notes: z.array(noteV4Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, formatVersion: z.literal(5), notes: z.array(noteV5Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, formatVersion: z.literal(6), notes: z.array(noteV6Schema).max(20_000) }).strict(),
+  z.object({ ...backupFields, schemaVersion: z.literal(3), counts: backupFields.counts.extend({ attachments: z.number().int().nonnegative() }), formatVersion: z.literal(7), notes: z.array(noteV6Schema).max(20_000), attachments: z.array(attachmentSchema).max(100_000) }).strict(),
 ]);
 type ParsedBackup = z.infer<typeof backupSchema>;
-export type Backup = Omit<ParsedBackup, 'bodies' | 'versions'> & { bodies: NoteBody[]; versions: NoteVersion[] };
+type WithDocuments<T> = T extends unknown ? Omit<T, 'bodies' | 'versions'> & { bodies: NoteBody[]; versions: NoteVersion[] } : never;
+export type Backup = WithDocuments<ParsedBackup>;
 const documentSchema = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit]);
 
 /** Reject hostile keys and pathological nesting before recursive schema processing. */
@@ -86,7 +90,7 @@ export function parseBackup(input: string): Backup {
   let raw: unknown;
   try { raw = JSON.parse(input) as unknown; } catch { throw new Error('This is not a valid JSON backup.'); }
   inspectJson(raw);
-  if (raw && typeof raw === 'object' && 'schemaVersion' in raw && typeof raw.schemaVersion === 'number' && raw.schemaVersion > 2) throw new Error('This backup was created by a newer database version. Update the app before importing.');
+  if (raw && typeof raw === 'object' && 'schemaVersion' in raw && typeof raw.schemaVersion === 'number' && raw.schemaVersion > 3) throw new Error('This backup was created by a newer database version. Update the app before importing.');
   const result = backupSchema.safeParse(raw);
   if (!result.success) throw new Error('Backup format or contents are invalid or unsupported.');
   const data = result.data;
@@ -101,6 +105,18 @@ export function parseBackup(input: string): Backup {
     if (note.dailyDate && !isCalendarDate(note.dailyDate)) throw new Error('Backup contains an invalid calendar date.');
     if (note.kind === 'daily' && (!note.dailyDate || (note.deletedAt === null ? note.activeDailyDate !== note.dailyDate : note.activeDailyDate !== undefined))) throw new Error('Backup contains invalid daily-note metadata.');
     if (note.activeDailyDate) { if (dailyDates.has(note.activeDailyDate)) throw new Error('Backup contains duplicate daily notes.'); dailyDates.add(note.activeDailyDate); }
+  }
+  if (data.formatVersion === 7) {
+    if (data.counts.attachments !== data.attachments.length) throw new Error('Backup attachment counts do not match its contents.');
+    const attachmentIds = new Set<string>();
+    const counts = new Map<string, number>();
+    for (const file of data.attachments) {
+      if (!noteIds.has(file.noteId) || attachmentIds.has(file.id)) throw new Error('Backup contains invalid attachment references.');
+      attachmentIds.add(file.id);
+      counts.set(file.noteId, (counts.get(file.noteId) ?? 0) + 1);
+      if (counts.get(file.noteId)! > MAX_ATTACHMENTS_PER_NOTE) throw new Error('Backup contains too many attachments for a note.');
+      decodeBytes(file.data, file.size);
+    }
   }
   const bodyIds = new Set<string>();
   const bodies = data.bodies.map(body => {
@@ -122,11 +138,20 @@ export interface ImportResult { imported: number; copied: number; convertedDaili
 export class BackupRepository {
   constructor(private readonly db: BrainDatabase) {}
   async export(theme: Backup['theme']): Promise<Backup> {
-    return this.db.transaction('r', this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, this.db.meta, async () => {
-      const [notes, bodies, versions, preference, meta] = await Promise.all([this.db.notes.toArray(), this.db.noteBodies.toArray(), this.db.versions.toArray(), this.db.settings.get('preferences'), this.db.meta.toArray()]);
+    return this.db.transaction('r', [this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, this.db.meta, this.db.attachments, this.db.attachmentData], async () => {
+      const [notes, bodies, versions, preference, meta, attachments] = await Promise.all([this.db.notes.toArray(), this.db.noteBodies.toArray(), this.db.versions.toArray(), this.db.settings.get('preferences'), this.db.meta.toArray(), this.db.attachments.toArray()]);
+      if (attachments.reduce((total, file) => total + 4 * Math.ceil(file.size / 3), 0) > MAX_BACKUP_BYTES) throw new Error('Attachments exceed the 25 MB backup limit; no backup was generated.');
+      const binary = await this.db.attachmentData.toArray();
       const settings = settingsSchema.safeParse(preference?.value ?? { spellcheck: true });
       if (!settings.success) throw new Error('Settings are invalid; fix them before exporting.');
-      const backup = { format: 'second-brain-backup', formatVersion: 6, schemaVersion: 2, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length }, notes, bodies, versions, settings: settings.data, theme, meta };
+      const data = new Map(binary.map(item => [item.id, item.bytes]));
+      if (data.size !== attachments.length) throw new Error('Attachment storage is incomplete; no backup was generated.');
+      const files = attachments.map(file => {
+        const bytes = data.get(file.id);
+        if (!(bytes instanceof Uint8Array) || bytes.byteLength !== file.size) throw new Error('An attachment is missing or damaged; no backup was generated.');
+        return { ...file, data: encodeBytes(bytes) };
+      });
+      const backup = { format: 'second-brain-backup', formatVersion: 7, schemaVersion: 3, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length, attachments: files.length }, notes, bodies, versions, attachments: files, settings: settings.data, theme, meta };
       // Check our own output too: a damaged local database should not yield an apparently valid backup.
       return parseBackup(JSON.stringify(backup));
     });
@@ -141,7 +166,8 @@ export class BackupRepository {
   /** Never overwrite existing notes: ID conflicts become copies, in one atomic transaction. */
   async importCopies(backup: Backup): Promise<ImportResult> {
     const data = parseBackup(JSON.stringify(backup));
-    return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, async () => {
+    const files = 'attachments' in data ? data.attachments.map(file => ({ ...file, bytes: decodeBytes(file.data, file.size) })) : [];
+    return this.db.transaction('rw', [this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, this.db.attachments, this.db.attachmentData], async () => {
       let copied = 0, convertedDailies = 0;
       const mapping = new Map<string, string>();
       // Resolve every ID before writing links so copied notes point to copied targets.
@@ -175,6 +201,11 @@ export class BackupRepository {
       for (const version of data.versions) {
         const newVersionId = await this.db.versions.get(version.id) ? crypto.randomUUID() : version.id;
         await this.db.versions.add({ ...version, id: newVersionId, noteId: mapping.get(version.noteId)! });
+      }
+      for (const file of files) {
+        const newId = await this.db.attachments.get(file.id) ? crypto.randomUUID() : file.id;
+        await this.db.attachments.add({ id: newId, noteId: mapping.get(file.noteId)!, name: file.name, mime: file.mime, size: file.size, createdAt: file.createdAt });
+        await this.db.attachmentData.add({ id: newId, bytes: file.bytes });
       }
       if (!await this.db.settings.get('preferences')) await this.db.settings.add({ key: 'preferences', value: data.settings, updatedAt: Date.now() });
       return { imported: data.notes.length, copied, convertedDailies };

@@ -11,6 +11,7 @@ import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
 import { isSafeUrl } from '../../utils/urls';
+import { Attachments } from '../attachments/Attachments';
 import { LinkedNotes } from '../links/LinkedNotes';
 import { TagEditor } from '../tags/TagEditor';
 import { VersionHistory } from '../history/VersionHistory';
@@ -179,6 +180,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
         <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
       </div>}
       <div onBlur={() => void controller.flush()}><EditorContent editor={editor}/></div>
+      <Attachments noteId={record.note.id} runGuarded={runGuarded}/>
       <LinkedNotes noteId={record.note.id} onOpen={onOpenLink} runGuarded={runGuarded}/>
     </div>
   </section>;

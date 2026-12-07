@@ -12,7 +12,7 @@
 - [x] M1 — foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
-- [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
+- [ ] M4 — **in progress:** reliable notes, rich editor, autosave, basic attachments, limited Markdown and trash.
 - [ ] M5 — **partial:** favorites, pins and basic per-note tags with a tag filter; collections, global tag management and bulk organization remain.
 - [ ] M6 — **partial:** explicit note-to-note links, backlinks and a bounded graph; inline links, richer related notes and graph refinement remain.
 - [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
@@ -64,7 +64,7 @@ All notes offers a quick-capture dialog that creates a normal local note from a 
 
 ## Markdown export checkpoint
 
-The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Bulk export and attachment support remain open; a later checkpoint adds limited Markdown import; M4 is incomplete.
+The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Bulk export remained open; later checkpoints add limited Markdown import and attachments; M4 is incomplete.
 
 ## Daily-date picker checkpoint
 
@@ -97,3 +97,7 @@ Quick capture now atomically creates a regular note marked for inbox processing.
 ## Note links and graph checkpoint
 
 An editor can link an active note to another active note, remove outgoing links, navigate to targets and view backlinks from active notes. Links are explicit note metadata, not inline rich-text links, and do not affect content revisions; they are independently updated in a transaction. Deleted targets appear unavailable until restored and can be unlinked without deleting text. A simple graph draws at most the first 60 active notes and their visible edges, with a full-title accessible list; it is not a force-directed, searchable or complete large-library graph. Backup v6 preserves links, remaps target IDs when notes are imported as copies and keeps missing targets from attaching to unrelated local notes. Strict v1–v5 imports remain supported. Links are excluded from Markdown and content snapshots. M6 remains incomplete: inline links, related-note ranking and richer graph capabilities are not implemented.
+
+## Attachment checkpoint
+
+Notes can store up to 20 local attachments of 5 MB each. Metadata and bytes are separate IndexedDB v3 tables and created/deleted atomically; trash retains attachments, permanent note deletion removes them. Attachments download as files and are never rendered in the app; open only files you trust. Backup v7 includes every attachment as validated base64, remaps IDs for imported copies, rejects missing/damaged bytes and rolls back on failure. Legacy v1–v6 backups are accepted. The entire encoded JSON backup remains capped at 25 MB and fails explicitly if it cannot include all data; attachments are excluded from Markdown and snapshot history. Save, back up and update every tab before the database upgrade; older app versions cannot open the new IndexedDB schema or read v7 backups. Inline images, file previews, large/streaming backups and physical-device quota/eviction checks remain unimplemented. M3, M4 and M8 remain incomplete.

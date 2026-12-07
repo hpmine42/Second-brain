@@ -6,6 +6,7 @@ import { App } from '../src/app/App';
 import userEvent from '@testing-library/user-event';
 import { database, notes } from '../src/database';
 import { localDate } from '../src/database/notes';
+import { AttachmentRepository } from '../src/database/attachments';
 
 beforeEach(async () => {
   // jsdom has no layout engine; ProseMirror asks for caret rectangles while typing.
@@ -362,6 +363,22 @@ describe('workspace', () => {
     expect((await notes.get(first.id))?.note.title).toBe('Source edited');
     const targetSection = await screen.findByRole('region', { name: 'Linked notes' });
     expect(await within(targetSection).findByRole('button', { name: 'Source edited' })).toBeDefined();
+  });
+
+  it('reports an attachment storage failure and leaves the note and original file intact', async () => {
+    const note = await notes.create('Keep attachment draft');
+    const failure = vi.spyOn(AttachmentRepository.prototype, 'add').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Keep attachment draft/ }));
+      const region = await screen.findByRole('region', { name: 'Attachments' });
+      const file = new File(['data'], 'important.txt', { type: 'text/plain' });
+      Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode('data').buffer });
+      fireEvent.change(within(region).getByLabelText('Add a file'), { target: { files: [file] } });
+      expect((await within(region).findByRole('alert')).textContent).toContain('original file is unchanged');
+      expect((await notes.get(note.id))?.note.title).toBe('Keep attachment draft');
+      expect(await database.attachments.count()).toBe(0);
+    } finally { failure.mockRestore(); }
   });
 
 });
