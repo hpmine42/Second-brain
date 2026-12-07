@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Determine base path
+        shell: bash
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          OVERRIDE: ${{ vars.BASE_PATH }}
+        run: |
+          if [[ -n "$OVERRIDE" ]]; then base="$OVERRIDE"; elif [[ "${REPO_NAME,,}" == "${REPO_OWNER,,}.github.io" ]]; then base=/; else base="/$REPO_NAME/"; fi
+          echo "BASE_PATH=$base" >> "$GITHUB_ENV"
+      - run: npm run check
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test repository path build
+        run: npx playwright test --project=chromium
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && vars.ENABLE_PAGES_DEPLOY == 'true')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

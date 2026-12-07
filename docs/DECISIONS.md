@@ -1,0 +1,69 @@
+# Decisions
+
+## 001 — static, local-first architecture
+
+**Context:** Notes must remain private without a service or login, and deploy under a GitHub Pages sub-path.
+
+**Decision:** Use browser IndexedDB through Dexie, static assets, and hash routing; no backend or analytics. Use a namespaced database and relative assets.
+
+**Consequences:** There is no automatic sync, encryption at rest, or isolation from other applications on the same origin. Backups are essential.
+
+## 002 — gated deployment
+
+**Context:** Preparing deployment must not publish the application without approval.
+
+**Decision:** A Pages deploy job may run only on manual dispatch or when the owner explicitly sets `ENABLE_PAGES_DEPLOY=true` on `main`. Never enable Pages or change repository settings as part of development.
+
+**Consequences:** Build validation can run independently of publication. A live Pages deployment cannot be verified without owner approval.
+
+## 003 — Node and action versions
+
+**Context:** The project requests current LTS and supported official action versions.
+
+**Decision:** Target Node 26 (active LTS in the published Node release schedule as of 2026-12-06), and the latest major versions of the official actions checked at this date. Pin actions by major version.
+
+**Consequences:** Major tags receive upstream fixes but are not as immutable as commit SHAs. Development machines must install the version in `.nvmrc`.
+
+## 004 — lint compatibility
+
+**Context:** The current `eslint-plugin-jsx-a11y` peer range ends at ESLint 9; the latest ESLint 9 is marked unsupported upstream, while TypeScript ESLint currently supports TypeScript below 6.1.
+
+**Decision:** Use ESLint 9 and TypeScript 6.0 until the accessibility plugin supports ESLint 10; do not force an unsupported peer dependency. Revisit promptly with dependency updates.
+
+**Consequences:** The lint engine is not on a supported major and needs monitoring; the app's runtime is unaffected. npm audit reported no vulnerabilities at initial installation.
+
+## 005 — early appearance preference
+
+**Context:** Theme must be set before first paint, including before IndexedDB opens.
+
+**Decision:** Store only the appearance preference in namespaced localStorage and apply it in a tiny synchronous bootstrap; actual application content will stay in IndexedDB.
+
+**Consequences:** The setting is device/browser-local and must be handled separately by future backups. Storage failures fall back to the system theme.
+
+## 006 — non-destructive backup import before replace mode
+
+**Context:** The existing app could not be backed up at all, and a replace operation can discard writes made in another tab after a safety download. The schema currently has no attachment tables.
+
+**Decision:** Implement a bounded, versioned JSON export of the tables that exist and a validated, transactional import that never overwrites notes. Imported ID collisions become copies; duplicate active dailies are converted to regular notes. Preserve current local settings and device identity. Report that a download was initiated, not that a file is safely stored.
+
+**Consequences:** This is useful for manual transfer and recovery into an empty database but is not the specified newer-wins merge or destructive replace. Replace mode, safety snapshots coordinated with other tabs, older/newer schema migration, attachments, sharing and reminder policies remain unfinished. Do not imply a downloaded backup contains unsaved drafts from other windows.
+
+## 007 — progressive local search
+
+**Context:** Notes need a private, offline-compatible search, without copying the database into application state.
+
+**Decision:** Build a disposable MiniSearch index in a dedicated worker only while Search is open. Observe note metadata with Dexie liveQuery, fetch bodies for changed revisions, and progressively send them to the worker. Cap displayed matches at 100.
+
+**Consequences:** This currently scans metadata when notes change and rebuilds after reopening Search; it does not yet meet the 5,000-note indexed-query/performance target, nor does it cover tags, collections, filters or query highlighting. No note text is transmitted over the network.
+
+## 008 — Offline shell and controlled updates (partial M9)
+
+Use Vite PWA/Workbox production precaching scoped to the configured base path, including lazy chunks and local fonts/icons; no runtime third-party caches. Do not auto-reload on service-worker activation: another tab can activate a new worker while this tab has an unsaved draft. Each tab instead asks the user to save and reload, freezes interaction while flushing its editor, and refuses reload if that flush fails. Other old tabs may lose access to old lazy assets after cache cleanup and should update while online. This does not coordinate drafts between tabs beyond existing optimistic revisions and conflict UI. Node build-time `glob` is overridden to v15 because Workbox's glob v11 currently has moderate audit advisories; build and browser tests exercise the override, and it should be revisited when Workbox updates its own dependency.
+
+## 009 — Favorites and backup format v2
+
+Favorite is optional metadata on the existing note record (absent means false), so old IndexedDB records need no migration. Transactional toggles do not increment the content revision; content saves read and preserve the latest metadata in the same transaction. The live query remains the source of truth. Backup format v2 includes favorites, while strictly validated v1 exports remain readable. Older builds reject v2 rather than silently dropping the new field. This does not implement collections, tags, pins or bulk actions.
+
+## 010 — Pinned note metadata and backup format v3
+
+Pins are optional per-note metadata, defaulting to false. Toggles read and write the current record in an IndexedDB transaction without changing its content revision; content writes read the latest metadata inside their own transaction. This avoids unrelated conflicts and preserves pins through concurrent saves, trash and restore. Stable grouping keeps last-updated ordering within each pin group. Backup format v3 strictly validates and preserves pins, while v1/v2 imports remain supported; previous app versions reject v3 exports rather than silently discard pins and can fail to export a shared database containing pins. Users should update all tabs before backing up. No custom ordering or pin-only filter is implemented.

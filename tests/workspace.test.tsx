@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { App } from '../src/app/App';
+import userEvent from '@testing-library/user-event';
+import { database, notes } from '../src/database';
+import { localDate } from '../src/database/notes';
+
+beforeEach(async () => {
+  // jsdom has no layout engine; ProseMirror asks for caret rectangles while typing.
+  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} } as unknown as DOMRectList);
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+  await database.delete(); await database.open();
+});
+afterEach(async () => { cleanup(); await database.delete(); });
+describe('workspace', () => {
+  it('creates, saves, reopens, trashes and restores a note', async () => {
+    const ui = render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create note' }));
+    const title = await screen.findByRole('textbox', { name: 'Note title' });
+    fireEvent.change(title, { target: { value: 'A useful thought' } });
+    fireEvent.blur(title);
+    await waitFor(async () => { expect((await notes.list())[0]?.title).toBe('A useful thought'); });
+    ui.unmount();
+    render(<App />);
+    const list = await screen.findByRole('region', { name: 'All notes' });
+    fireEvent.click(await within(list).findByRole('button', { name: /A useful thought/ }));
+    expect((await screen.findByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('A useful thought');
+    fireEvent.click(screen.getByRole('button', { name: 'Move note to trash' }));
+    await waitFor(async () => { expect(await notes.list()).toHaveLength(0); });
+    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(within(desktopNav).getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    await waitFor(async () => { expect(await notes.list()).toHaveLength(1); });
+  });
+  it('saves typed editor body text', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Create note' }));
+    const body = await screen.findByRole('textbox', { name: 'Note body' });
+    body.focus();
+    await user.keyboard('A small idea');
+    fireEvent.blur(body);
+    await waitFor(async () => {
+      const first = (await notes.list())[0];
+      expect(first).toBeDefined();
+      expect((await notes.get(first!.id))?.body.plainText).toBe('A small idea');
+    });
+  });
+  it('requires confirmation before permanently deleting a trashed note', async () => {
+    const note = await notes.create('A discarded note');
+    await notes.trash(note.id, note.rev);
+    render(<App />);
+    const desktopNav = screen.getByRole('navigation', { name: 'Main navigation' });
+    fireEvent.click(within(desktopNav).getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await notes.get(note.id)).toBeDefined();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete note' }));
+    await waitFor(async () => { expect(await notes.get(note.id)).toBeUndefined(); });
+  });
+  it('opens the same daily note on repeated requests', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    const title = await screen.findByRole('textbox', { name: 'Note title' });
+    expect((title as HTMLInputElement).value).toBe(localDate(new Date()));
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(async () => expect((await notes.list()).filter(note => note.kind === 'daily')).toHaveLength(1));
+  });
+
+  it('previews a snapshot, confirms restore, and preserves the current note in history', async () => {
+    const original = await notes.create('First title');
+    await notes.save(original.id, original.rev, 'Current title', { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Current content' }] }] }, 'Current content');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Current title/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Note history' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: /First title/ }));
+    expect((await notes.get(original.id))?.note.title).toBe('Current title');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore this version' }));
+    expect((await notes.get(original.id))?.note.title).toBe('Current title');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restore' }));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('First title'));
+    expect((await notes.listVersions(original.id)).some(version => version.title === 'Current title')).toBe(true);
+  });
+
+  it('does not restore over another tab’s change while history is open', async () => {
+    const original = await notes.create('Earlier');
+    const current = await notes.save(original.id, original.rev, 'Current', { type: 'doc', content: [{ type: 'paragraph' }] }, '');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Current/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Note history' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByRole('button', { name: /Earlier/ }));
+    await notes.save(original.id, current.rev, 'Other tab wins', { type: 'doc', content: [{ type: 'paragraph' }] }, '');
+    await waitFor(() => expect((document.querySelector('input[aria-label="Note title"]') as HTMLInputElement).value).toBe('Other tab wins'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore this version' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm restore' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('changed in another window');
+    expect((await notes.get(original.id))?.note.title).toBe('Other tab wins');
+  });
+
+  it('offers a non-destructive regular-note recovery when daily dates conflict', async () => {
+    const daily = await notes.getOrCreateDaily('2026-12-06');
+    await notes.trash(daily.id, daily.rev);
+    await notes.getOrCreateDaily('2026-12-06');
+    render(<App />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore as regular note' }));
+    await waitFor(async () => expect((await notes.get(daily.id))?.note.kind).toBe('note'));
+    expect(await notes.list()).toHaveLength(2);
+  });
+
+  it('stars and filters saved notes without hiding other notes permanently', async () => {
+    await notes.create('Ordinary');
+    await notes.create('Special');
+    render(<App />);
+    const list = await screen.findByRole('region', { name: 'All notes' });
+    fireEvent.click(await within(list).findByRole('button', { name: /Special/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+    await screen.findByRole('button', { name: 'Remove from favorites' });
+    fireEvent.click(within(list).getByRole('button', { name: 'Show favorites' }));
+    expect(within(list).getByRole('button', { name: /Special/ })).toBeTruthy();
+    expect(within(list).queryByRole('button', { name: /Ordinary/ })).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: 'Showing favorites' }));
+    expect(within(list).getByRole('button', { name: /Ordinary/ })).toBeTruthy();
+  });
+
+  it('captures a note and requires confirmation to discard typed text', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick capture' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Title (optional)'), { target: { value: 'Captured title' } });
+    fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'First line\nSecond line' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain('Discard this unsaved capture');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep writing' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+    await waitFor(async () => {
+      const note = (await notes.list())[0]!;
+      expect(note.title).toBe('Captured title');
+      expect((await notes.get(note.id))?.body.plainText).toBe('First line\nSecond line');
+    });
+  });
+  it('retains capture text after a storage failure', async () => {
+    const failure = vi.spyOn(notes, 'createFromDraft').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Quick capture' }));
+      const dialog = await screen.findByRole('dialog');
+      const text = within(dialog).getByLabelText('Text') as HTMLTextAreaElement;
+      fireEvent.change(text, { target: { value: 'Keep this draft' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+      expect((await within(dialog).findByRole('alert')).textContent).toContain('Your text is still here');
+      expect(text.value).toBe('Keep this draft');
+    } finally { failure.mockRestore(); }
+  });
+
+  it('opens a specific daily date repeatedly without creating duplicates', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2024-02-29' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('2024-02-29'));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2024-02-29' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    await waitFor(async () => expect((await notes.list()).filter(note => note.dailyDate === '2024-02-29')).toHaveLength(1));
+  });
+  it('keeps the daily picker open when no valid date is provided', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain('valid date');
+    expect(await notes.list()).toHaveLength(0);
+  });
+
+  it('retains the chosen date when opening fails', async () => {
+    const failure = vi.spyOn(notes, 'getOrCreateDaily').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Choose date' }));
+      const dialog = await screen.findByRole('dialog');
+      const input = within(dialog).getByLabelText('Date') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: '2024-02-29' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Open daily note' }));
+      expect((await within(dialog).findByRole('alert')).textContent).toContain('Could not open');
+      expect(input.value).toBe('2024-02-29');
+    } finally { failure.mockRestore(); }
+  });
+
+  it('locks the old editor while a new note is being created', async () => {
+    const original = await notes.create('Old note');
+    let unblock!: () => void;
+    let announce!: () => void;
+    const blocked = new Promise<void>(resolve => { unblock = resolve; });
+    const started = new Promise<void>(resolve => { announce = resolve; });
+    const createOriginal = notes.create.bind(notes);
+    const spy = vi.spyOn(notes, 'create').mockImplementation(async () => { announce(); await blocked; return createOriginal(); });
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Old note/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Pending old edit' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
+      await started;
+      expect(document.querySelector('.workspace')?.hasAttribute('inert')).toBe(true);
+      expect((await notes.get(original.id))?.note.title).toBe('Pending old edit');
+      unblock();
+      await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe(''));
+      expect((await notes.list())).toHaveLength(2);
+    } finally { unblock(); spy.mockRestore(); }
+  });
+
+  it('unlocks the editor and retains the saved draft if new-note creation fails', async () => {
+    const original = await notes.create('Before');
+    const spy = vi.spyOn(notes, 'create').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Before/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Saved before error' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create note' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Could not create a note');
+      expect(document.querySelector('.workspace')?.hasAttribute('inert')).toBe(false);
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Saved before error');
+      expect((await notes.get(original.id))?.note.title).toBe('Saved before error');
+    } finally { spy.mockRestore(); }
+  });
+
+  it('reports a failed pin change without losing the open draft', async () => {
+    const note = await notes.create('Pin failure');
+    const failure = vi.spyOn(notes, 'togglePinned').mockRejectedValueOnce(new Error('storage error'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Pin failure/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Important draft' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Pin note' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Could not update this pin');
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Important draft');
+      expect((await notes.get(note.id))?.note.pinned).not.toBe(true);
+    } finally { failure.mockRestore(); }
+  });
+
+});

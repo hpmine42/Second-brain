@@ -1,1 +1,44 @@
-# Second-brain
+# SECOND BRAIN
+
+> **Early development — not usable as a personal knowledge base.** This branch contains an early working note editor, not the finished product. Backup and recovery are limited; do not use it for irreplaceable information or deploy it. See [the living plan](docs/PLAN.md).
+
+The intended product is a local-first personal knowledge base. No account or backend is planned. The early workspace can create, edit and autosave simple rich-text notes, move them to trash and restore them, and change theme and spellcheck settings. Core flows have component tests and browser tests including WebKit emulation in CI; real devices have not been verified. A limited JSON backup/import is available under Settings. Local search covers titles and body text with prefix and typo matching; Today opens or creates a note for the local calendar date, and Choose date opens another day. Notes can be pinned to the top of the list, starred and filtered as favorites, and quick capture creates a normal note from text. Unsaved captures are held only in memory. The editor offers a limited snapshot history with confirmed, revision-checked restore; it does not record every edit. A first online visit can prepare the app for offline use, and supported browsers can offer installation. Many requested features are **not implemented**.
+
+## Development
+
+Install Node 26 (see `.nvmrc`), then:
+
+```sh
+npm ci
+npm run dev
+npm run check
+npm run build:subpath
+npx playwright install --with-deps chromium webkit
+npm run test:e2e
+```
+
+The E2E configuration expects a build at `/Second-brain/`; use `BASE_PATH` for another path in both the build and test commands. The browser tests cover only a small core slice and are not the full requested E2E suite. `docs/TESTING.md` explains what has and has not been tested.
+
+## Planned privacy and storage model
+
+The planned app will store data in a uniquely named IndexedDB database in the browser, not in this repository. Data is **not encrypted at rest**, will not sync across devices or browsers, and can be cleared or evicted by the browser. On iOS, use Safari’s Share > Add to Home Screen if available; real-device installation and storage retention remain unverified. Regular backups are essential; download a JSON backup in Settings and verify that the file was saved. Import validates the file and adds notes without overwriting existing ones: matching IDs become copies, and colliding daily notes become regular notes. Existing settings and the current theme are not replaced. Replace-all, automatic reminders, attachment backup, Markdown import and encrypted backup are not implemented. Individual notes can be exported as Markdown for sharing, but formatting may change; use JSON backups for recovery. Backups have a 25 MB limit; current exports use format v3 (including favorites and pins), and v1 and v2 backups are accepted. Older builds cannot import v3 exports; older tabs may also be unable to export notes with pins, so update all tabs before backing up. A public static site does not automatically publish local notes, but all GitHub Pages sites on the same `USERNAME.github.io` origin share storage: another site on that origin could potentially read it. Use a dedicated account or custom domain for stronger isolation. There is no telemetry in the current app.
+
+## GitHub Pages (do not deploy this incomplete build)
+
+The workflow is prepared with a deployment gate. No Pages settings have been changed. Once the product is complete and you approve publication:
+
+1. In **Settings > Pages > Build and deployment**, choose **GitHub Actions** as the source.
+2. Merge the reviewed PR into `main`.
+3. Run **Actions > Deploy to GitHub Pages > Run workflow**, or set repository variable `ENABLE_PAGES_DEPLOY` to `true` under **Settings > Secrets and variables > Actions > Variables** for automatic deployments on pushes to `main`.
+4. Check the Actions run, the `github-pages` deployment environment, and the Pages URL for status.
+5. For a custom domain, set repository variable `BASE_PATH` to `/` and configure the domain through GitHub Pages. A repository named `<user>.github.io` uses `/` automatically.
+
+Troubleshooting: a blank page or missing assets may indicate an incorrect base path; a 404 may mean Pages is not set to GitHub Actions. A skipped deployment means the gate variable is not set and the run was not manually dispatched. Environment protection errors may require adjusting branch restrictions on `github-pages`; permission errors require checking workflow permissions. Stale content may require accepting a future service-worker update prompt or a hard refresh. Pages for private repositories may be unavailable on some plans. A user-controlled update prompt saves the active editor before reloading. Update each open tab separately, preferably online; old tabs may no longer find old cached assets after an update. A live deployment has not been tested.
+
+## Status and contributing
+
+Node, npm, Vite, React, strict TypeScript, Dexie and test tooling are present. The work is incomplete; see `docs/PLAN.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS.md`. No license has been selected yet.
+
+## Offline limitations
+
+A successful first visit online and service-worker installation are required before offline use. Browser storage and cached app files may be evicted or cleared, so keep verified backups elsewhere. Installation and offline behavior vary by browser; private browsing and iOS storage policies may differ. The app does not synchronize devices. An update activated in one tab does not reload other tabs automatically; save and reload each one.

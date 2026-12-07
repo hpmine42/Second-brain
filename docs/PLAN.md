@@ -1,0 +1,81 @@
+# SECOND BRAIN delivery plan
+
+## Repository audit (M0)
+
+- Audited 2026-12-06: `main` at `25dcd55` has only `README.md` (`# Second-brain`). No application, workflows, or license exists to preserve. Default branch is `main`; development is on the Arena-provided feature branch.
+- Node's published release schedule identifies Node 26 as active LTS. The local environment initially provides Node 22.22.3. Current release tags checked via GitHub: checkout v7, setup-node v7, upload-pages-artifact v5, deploy-pages v5, upload-artifact v7. npm registry versions checked before scaffolding. Dependencies and advisories must be checked again as implementation progresses.
+- No deployment, repository settings changes, or Pages enablement are authorized.
+
+## Milestones
+
+- [x] M0 — inspect repository, establish plan and initial architecture/decisions.
+- [x] M1 — foundation: strict TypeScript, tooling, static sub-path build, guarded CI/deploy workflows.
+- [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
+- [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
+- [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
+- [ ] M5 — **partial:** favorites, a local favorites filter and pins; collections, tags and bulk organization remain.
+- [ ] M6 — internal links, backlinks, related notes and graph.
+- [ ] M7 — **partial:** search, capture, daily notes and dashboard.
+- [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
+- [ ] M9 — PWA, safe updates, install UX, settings and accessibility.
+- [ ] M10 — cross-browser E2E, performance/security/design review, documentation and PR.
+
+A checked milestone means its requirements and verification are complete, not merely started. Features must not be advertised before they work.
+
+## Current checkpoint
+
+The static scaffold and gated workflows exist. M1 foundation builds and core browser checks pass at root and the repository sub-path. Do not deploy this early build or use it for irreplaceable notes.
+
+## 2026-12-06 continuation
+
+M2 now has an original mark, self-hosted serif/sans fonts, responsive introductory shell, and working system/light/dark appearance preference. Theme behavior has a component test. M2 remains open: application shell/navigation, style guide, icon sizes, contrast/axe and screenshot critiques are still outstanding. Standard browser downloads and apt repositories remain blocked locally; a separate Chromium workaround is documented in TESTING.md. M3 has not yet been completed.
+
+## Current continuation checkpoint
+
+M2–M4 are **not complete**. The workspace now has responsive navigation and a basic Tiptap editor with checklists and tables, create/edit/autosave, list, soft-delete, restore and confirmed permanent deletion, and settings for theme, spellcheck and browser storage status. The v2 schema adds settings/meta and a tested v1 upgrade. Basic revision checks and a save-a-copy path protect against stale writes, but full conflict handling and recovery are missing. A limited validated, non-destructive JSON backup/import is now available; see the newest checkpoint. Thirty-one tests pass in Vitest/jsdom/fake IndexedDB. Seven Playwright tests passed in all four CI projects at commit 9e32693, including WebKit emulation; WebKit cannot run locally. These tests cover the implemented slice, not the full requested suite. See TESTING.md. Next: confirm CI browser runs, complete M2 visual/accessibility review and M3 durability work, then finish M4 rich editing, safety, attachments, markdown, trash and browser verification before M5.
+
+## Backup checkpoint
+
+A versioned JSON backup now exports saved notes, bodies, versions and validated editor settings. Imports are validated before an atomic transaction and never overwrite existing notes: ID collisions become copies and active daily-date collisions become regular notes. A backup preview is shown before import. The current format is limited to 25 MB and schema v2; it has no attachments, replace mode, automatic reminders, database-schema migration or device theme restoration; format v1 imports are supported as described below. Last export indicates a download was started, not that a file was safely saved. This advances M8 but does not complete it.
+
+## Search checkpoint
+
+Local title/body search runs MiniSearch in a worker and indexes incrementally as note revisions change while the search screen is open. Indexing is progressive; results are capped at 100. Ctrl/Cmd+K opens search after flushing an active editor. Current limitations: no tags, collections, filters, recent searches, command palette or search highlighting; the metadata list is still scanned on changes. A synthetic 5,000-document index unit smoke exists, but there is no real-device latency or 5,000-note IndexedDB performance validation. M7 remains incomplete.
+
+## Offline/PWA checkpoint
+
+M9 has begun but is not complete. Production builds generate a subpath-scoped Workbox precache and local manifest/icons. After an initial successful online visit, desktop/mobile Chromium tests verified an offline reload, note creation, save and search, and verified an update reload after a just-edited note was flushed. The update is user initiated and other open tabs are not automatically reloaded; each tab must save and reload separately. Registration errors are visible. Installation is offered when the browser supports its install prompt, with Safari Home Screen guidance on iOS. This is not a promise that the browser retains its cache or data. New versions can retire old cached assets while other tabs are open, so bring each tab up to date promptly while online. First visit requires a connection; no offline deployment, real-device install, iOS storage/purge behavior, multi-tab unsaved-conflict during update, or offline upgrade from an old cached version has been comprehensively verified. GitHub Actions push run 47653100232 passed the browser matrix including WebKit emulation. M9 accessibility work remains open.
+
+## Daily-note checkpoint
+
+The All notes header now opens or creates today's local-calendar note, reusing the same active daily across tabs. The editor is flushed before switching. If today's earlier daily is in trash, opening Today creates a new active daily; the trashed one cannot be restored as a daily while its date is occupied. The user can explicitly recover it as a regular note without overwriting the new daily. A calendar grid and a dedicated inbox remain unimplemented; M7 is still open.
+
+## History checkpoint
+
+The editor now exposes saved snapshots, a plain-text preview and explicit restore confirmation. Before opening history the current draft is flushed; restoring checks the same revision seen on opening and atomically snapshots the previous saved note before replacement. Changes from another tab cause restore to be refused. Snapshots are periodic rather than a record of every keystroke; the normal edit path prunes older snapshots, while trash/restore snapshots can temporarily exceed the nominal 50. History is local to this browser, is deleted with permanent deletion, and is not a substitute for an external backup. M8 remains partial: recovery, complete import/restore and broader durability checks are still needed.
+
+## Favorites checkpoint
+
+Notes can be starred in the editor and filtered in All notes. Favorite metadata is stored with each note and survives trash/restore, reload, cross-tab updates and backup import/export. Favorite changes are transactional and independent of content revisions, so a concurrent content save preserves the flag. Backup format v2 stores the optional flag; v1 backups remain importable, while older app builds cannot read v2 exports. No database migration is required for this optional field. At that checkpoint, tags, collections, pins and bulk actions were not yet present; see the later pins checkpoint.
+
+## Quick capture checkpoint
+
+All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. There is no dedicated inbox, background capture, sharing extension or persistent unsaved draft. M7 remains open.
+
+## Markdown export checkpoint
+
+The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Markdown import, bulk export and attachment support remain open; M4 is incomplete.
+
+## Daily-date picker checkpoint
+
+The All notes view can open or create a daily note for a chosen valid local-calendar date, using the same unique date index and revision-safe editor flush as Today. The picker resets the favorites-only filter when it opens a note, validates the date, and retains the selection if storage fails. Trashed daily collisions continue to use the explicit regular-note recovery flow. A calendar grid, recurring templates and a dedicated inbox remain unimplemented; M7 remains incomplete.
+
+## Navigation and autosave safety checkpoint
+
+Async navigation now locks interaction before flushing the editor and keeps it locked until the new view or note is selected; trash and stale-draft copying use the same lock. This closes a possible loss window where a user could type after a flush but before an asynchronous switch. Failed operations unlock the workspace and leave the draft visible. Delayed IndexedDB and component regression tests were added; this improves M4 safety but does not prove durability under browser termination, crashes or all concurrent operations.
+
+A later CI component failure exposed a second possible race: a delayed older live-query result could replace a freshly saved editor state. Remote content now advances revisions strictly, rejecting older or equal observations; deterministic controller coverage preserves the saved draft while still accepting newer revisions. This complements, rather than replaces, transaction conflict checks.
+
+## Pinned notes checkpoint
+
+Active notes can be pinned from the editor and sort before unpinned notes in All notes (including the favorites filter); within each group the existing last-updated order is retained. Pins are optional metadata, independent of the content revision and preserved through concurrent saves, trash/restore and JSON backup. The transactional toggle and live queries keep changes visible in other tabs. Backup format v3 preserves pins and favorites and still imports strict v1/v2 backups; earlier builds reject v3. Old tabs may fail to export a database containing pins until updated. This does not add custom ordering, collections, tags, bulk actions or pin filtering. M5 remains incomplete.
