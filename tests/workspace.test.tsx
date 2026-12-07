@@ -290,4 +290,25 @@ describe('workspace', () => {
     } finally { release(); spy.mockRestore(); }
   });
 
+  it('retains a Markdown preview if creating the imported note fails', async () => {
+    const existing = await notes.create('Already here');
+    const failure = vi.spyOn(notes, 'createFromDraft').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Import Markdown' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Import Markdown' });
+      const file = new File(['# Imported\n\nHello'], 'idea.md', { type: 'text/markdown' });
+      Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode('# Imported\n\nHello').buffer });
+      fireEvent.change(within(dialog).getByLabelText('Choose a file'), { target: { files: [file] } });
+      expect(await within(dialog).findByText('Preview: idea')).toBeDefined();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Import as new note' }));
+      expect((await within(dialog).findByRole('alert')).textContent).toContain('preview and original file remain unchanged');
+      expect(within(dialog).getByText('Preview: idea')).toBeDefined();
+      expect((await notes.list()).map(item => item.id)).toEqual([existing.id]);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Import as new note' }));
+      expect((await screen.findByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('idea');
+      expect(await notes.list()).toHaveLength(2);
+    } finally { failure.mockRestore(); }
+  });
+
 });

@@ -494,3 +494,25 @@ test('tags persist, filter notes and follow another tab', async ({ page, context
   await expect(page.getByRole('button', { name: 'Remove tag Another tag' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove tag Research' })).toHaveCount(0);
 });
+
+test('imports supported Markdown as a new note without replacing the active draft', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Keep this draft');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Import Markdown' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import Markdown' });
+  await dialog.getByLabel('Choose a file').setInputFiles({ name: 'unsafe.md', mimeType: 'text/markdown', buffer: Buffer.from('- [x] ![image](https://example.org/a.png)') });
+  await expect(dialog.getByRole('alert')).toContainText('not supported');
+  await expect(dialog.getByRole('button', { name: 'Import as new note' })).toBeDisabled();
+  await dialog.getByLabel('Choose a file').setInputFiles({ name: 'idea.md', mimeType: 'text/markdown', buffer: Buffer.from('---\ntitle: "Imported title"\n---\n\n## Heading\n\nSome **bold** words.\n\n- [x] Task done\n') });
+  await expect(dialog.getByText('Preview: Imported title')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Import as new note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Imported title');
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Task done');
+  await page.reload();
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Keep this draft/ })).toBeVisible();
+  await list.getByRole('button', { name: /Imported title/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Some bold words');
+});

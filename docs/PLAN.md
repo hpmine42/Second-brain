@@ -64,7 +64,7 @@ All notes offers a quick-capture dialog that creates a normal local note from a 
 
 ## Markdown export checkpoint
 
-The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Markdown import, bulk export and attachment support remain open; M4 is incomplete.
+The editor can download the current note (including its in-memory draft at the moment of clicking) as a Markdown file with a JSON-quoted YAML title. A production precache includes the lazy exporter so it can run after a prior successful offline installation. Markdown is for sharing, not backup: rendering varies, some formatting/structure or metadata can change, and it excludes history, favorites and settings. Verify the downloaded file. Unsupported document nodes and unsafe links are rejected instead of silently exported. Bulk export and attachment support remain open; a later checkpoint adds limited Markdown import; M4 is incomplete.
 
 ## Daily-date picker checkpoint
 
@@ -85,3 +85,7 @@ Active notes can be pinned from the editor and sort before unpinned notes in All
 A note may have up to 20 local tags, each 1–40 characters. Tags are case-insensitive for duplicate checks and filtering, but retain their typed display case; whitespace is normalized and control characters rejected. Add/remove operations read the latest note in an IndexedDB transaction, so concurrent content and tag updates do not replace one another. Filtering is local to All notes and may be combined with favorites. Tags persist through trash/restore and backup v4; strict v1/v2/v3 imports remain supported. Tags are not global entities, cannot yet be renamed across notes, and are not part of text search, collections, Markdown exports or version snapshots. M5 remains incomplete.
 
 The previous PR #1 was merged by the repository owner before the definition of done. The GitHub Pages API reports a GitHub Actions source, and main workflow run 47872406610 built and tested the repository path but its deploy job was skipped by the existing gate. Live serving has not been verified. CI now additionally builds at `/` and executes Chromium browser tests there; the standard subpath matrix remains. No deployment or settings change was performed by this agent.
+
+## Markdown import checkpoint
+
+A UTF-8 Markdown file up to 2 MB can be previewed and imported as a new regular note. The open editor is flushed first; a failed database write retains the preview, and neither the original file nor an existing note is overwritten. Common headings, marks, lists, tasks and simple tables are supported. HTML, images, relative/unsafe links and frontmatter other than the app's own title-only format are rejected; formatting can still change. Keep the original file. Markdown is not a lossless backup and attachments, arbitrary YAML, bulk import/export and broader interchange remain incomplete. M4 remains open.
