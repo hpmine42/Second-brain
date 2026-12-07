@@ -11,12 +11,13 @@ import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
 import { isSafeUrl } from '../../utils/urls';
+import { LinkedNotes } from '../links/LinkedNotes';
 import { TagEditor } from '../tags/TagEditor';
 import { VersionHistory } from '../history/VersionHistory';
 
 export interface EditorHandle { flush: () => Promise<boolean>; }
-interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; runGuarded: (action: () => Promise<void> | void, skipFlush?: boolean) => Promise<boolean>; }
-export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ record, spellcheck, onClose, onTrashed, onCopy, runGuarded }, ref) {
+interface Props { record: { note: Note; body: NoteBody }; spellcheck: boolean; onClose: () => void; onTrashed: () => void; onCopy: (id: string) => void; onOpenLink: (id: string) => void; runGuarded: (action: () => Promise<void> | void, skipFlush?: boolean) => Promise<boolean>; }
+export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ record, spellcheck, onClose, onTrashed, onCopy, onOpenLink, runGuarded }, ref) {
   const [title, setTitle] = useState(record.note.title);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [failure, setFailure] = useState<unknown>(null);
@@ -178,6 +179,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
         <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
       </div>}
       <div onBlur={() => void controller.flush()}><EditorContent editor={editor}/></div>
+      <LinkedNotes noteId={record.note.id} onOpen={onOpenLink} runGuarded={runGuarded}/>
     </div>
   </section>;
 });

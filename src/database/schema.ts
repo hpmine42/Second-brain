@@ -21,6 +21,8 @@ export interface Note {
   tags?: string[];
   /** Captures awaiting processing; absent means not in the inbox. */
   inbox?: boolean;
+  /** Explicit outgoing links to other notes, including temporarily unavailable targets. */
+  links?: string[];
 }
 export interface NoteBody {
   noteId: string;

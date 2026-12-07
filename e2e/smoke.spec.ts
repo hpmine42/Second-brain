@@ -547,3 +547,31 @@ test('inbox captures can be processed without deleting notes and fit a narrow sc
   await page.getByRole('button', { name: 'Showing inbox' }).click();
   await expect(page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Process this/ })).toBeVisible();
 });
+
+test('links, backlinks and graph navigate without losing the open draft', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Link target');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Link source');
+  const panel = page.getByRole('region', { name: 'Linked notes' });
+  await expect(panel.getByRole('option', { name: 'Link target' })).toHaveCount(1);
+  await panel.getByRole('combobox', { name: 'Link to a note' }).selectOption({ label: 'Link target' });
+  await panel.getByRole('button', { name: 'Add link' }).click();
+  await panel.getByRole('button', { name: 'Link target', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Link target');
+  await expect(panel.getByRole('button', { name: 'Link source', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Graph', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { name: 'Note graph' })).toBeVisible();
+  const sourceRow = page.locator('.graph-list li').filter({ has: page.getByRole('button', { name: 'Link source', exact: true }) });
+  await expect(sourceRow).toContainText('Link target');
+  await sourceRow.getByRole('button', { name: 'Link source', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Link source');
+  await page.reload();
+  await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Link source/ }).click();
+  await expect(page.getByRole('region', { name: 'Linked notes' }).getByRole('button', { name: 'Link target', exact: true })).toBeVisible();
+});

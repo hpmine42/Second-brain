@@ -75,3 +75,7 @@ Tags are optional labels stored on each note, not mutable global entities. Trans
 ## 012 — Local inbox state and backup v5
 
 Inbox is optional metadata on a normal note; capture creates the note and its inbox flag in one transaction. Explicit set operations read the current metadata and do not affect content revisions. Processing removes the inbox flag but never deletes the note. Backup v5 preserves the state, with strict v1–v4 imports supported; older builds reject v5 and may refuse to export newer fields. No backend, inbox-only data store, share extension or crash-persistent capture draft is introduced.
+
+## 013 — Explicit note links and backup v6
+
+Outgoing note links are optional metadata with up to 100 unique target UUIDs, rather than inline document marks. Add/remove operations read the latest source and target transactionally and do not change the content revision. Backlinks are derived from active note metadata and the graph is capped to 60 visible nodes. A missing/trashed target is shown as unavailable; links are not silently deleted. Backup v6 preserves edges and remaps imported target IDs on collision. Absent targets are kept unresolved rather than connected to unrelated local records. Older backup formats remain readable; older builds reject v6 and may refuse exports containing links. This is not inline linking or graph search.

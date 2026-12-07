@@ -14,7 +14,7 @@
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
 - [ ] M5 — **partial:** favorites, pins and basic per-note tags with a tag filter; collections, global tag management and bulk organization remain.
-- [ ] M6 — internal links, backlinks, related notes and graph.
+- [ ] M6 — **partial:** explicit note-to-note links, backlinks and a bounded graph; inline links, richer related notes and graph refinement remain.
 - [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
 - [ ] M9 — PWA, safe updates, install UX, settings and accessibility.
@@ -93,3 +93,7 @@ A UTF-8 Markdown file up to 2 MB can be previewed and imported as a new regular 
 ## Inbox checkpoint
 
 Quick capture now atomically creates a regular note marked for inbox processing. All notes has an inbox filter which can be combined with tags/favorites; the editor can mark any note processed or return it to the inbox without deleting it or changing its content revision. Metadata changes read the latest record transactionally, are observed across tabs and survive trash/restore and backup v5. v1–v4 imports remain supported. Existing captures from older builds stay ordinary notes and can be manually moved to the inbox. The filter is not a separate dashboard, share extension or persistent unsaved-capture recovery; M7 remains incomplete.
+
+## Note links and graph checkpoint
+
+An editor can link an active note to another active note, remove outgoing links, navigate to targets and view backlinks from active notes. Links are explicit note metadata, not inline rich-text links, and do not affect content revisions; they are independently updated in a transaction. Deleted targets appear unavailable until restored and can be unlinked without deleting text. A simple graph draws at most the first 60 active notes and their visible edges, with a full-title accessible list; it is not a force-directed, searchable or complete large-library graph. Backup v6 preserves links, remaps target IDs when notes are imported as copies and keeps missing targets from attaching to unrelated local notes. Strict v1–v5 imports remain supported. Links are excluded from Markdown and content snapshots. M6 remains incomplete: inline links, related-note ranking and richer graph capabilities are not implemented.

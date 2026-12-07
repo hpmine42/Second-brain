@@ -344,4 +344,24 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('navigates linked notes and backlinks without losing the open draft', async () => {
+    const first = await notes.create('Source');
+    const target = await notes.create('Destination');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Source/ }));
+    const title = await screen.findByRole('textbox', { name: 'Note title' });
+    fireEvent.change(title, { target: { value: 'Source edited' } });
+    const section = await screen.findByRole('region', { name: 'Linked notes' });
+    const select = within(section).getByRole('combobox', { name: 'Link to a note' });
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Destination' })).toBeDefined());
+    fireEvent.change(select, { target: { value: target.id } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Add link' }));
+    await waitFor(async () => expect((await notes.get(first.id))?.note.links).toEqual([target.id]));
+    fireEvent.click(await within(section).findByRole('button', { name: 'Destination' }));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Destination'));
+    expect((await notes.get(first.id))?.note.title).toBe('Source edited');
+    const targetSection = await screen.findByRole('region', { name: 'Linked notes' });
+    expect(await within(targetSection).findByRole('button', { name: 'Source edited' })).toBeDefined();
+  });
+
 });

@@ -149,6 +149,18 @@ describe('notes repository', () => {
     await notes.restore(note.id, saved!.note.rev + 1);
     expect((await notes.get(note.id))?.note.inbox).toBe(true);
   });
+  it('links active notes without losing concurrent edits and keeps dangling links removable', async () => {
+    const first = await notes.create('First');
+    const target = await notes.create('Target');
+    await Promise.all([notes.addLink(first.id, target.id), notes.save(first.id, first.rev, 'Edited', { type: 'doc' }, 'body')]);
+    expect((await notes.get(first.id))?.note.links).toEqual([target.id]);
+    await expect(notes.addLink(first.id, target.id)).rejects.toThrow('already');
+    await expect(notes.addLink(first.id, first.id)).rejects.toThrow('itself');
+    await notes.trash(target.id, target.rev);
+    await expect(notes.addLink(first.id, target.id)).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.removeLink(first.id, target.id);
+    expect((await notes.get(first.id))?.note.links).toEqual([]);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

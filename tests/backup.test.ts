@@ -26,22 +26,30 @@ describe('backup', () => {
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
   });
-  it('round-trips inbox, tags, pins and favorites in v5 and accepts strict v1–v4 backups', async () => {
+  it('round-trips links and metadata in v6 and accepts strict v1–v5 backups', async () => {
     const repository = new NotesRepository(source);
     const note = await repository.create('Starred');
     await repository.toggleFavorite(note.id);
     await repository.togglePinned(note.id);
     await repository.addTag(note.id, 'Research');
     await repository.setInbox(note.id, true);
+    const dangling = crypto.randomUUID();
+    await source.notes.update(note.id, { links: [dangling] });
     const current = await new BackupRepository(source).export('system');
-    expect(current.formatVersion).toBe(5);
+    expect(current.formatVersion).toBe(6);
     await new BackupRepository(destination).importCopies(current);
     expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.pinned).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.tags).toEqual(['Research']);
     expect((await new NotesRepository(destination).get(note.id))?.note.inbox).toBe(true);
+    expect((await new NotesRepository(destination).get(note.id))?.note.links).toEqual([dangling]);
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 5 }))).toThrow();
+    const v5Notes = current.notes.map(item => { const old = { ...item }; if ('links' in old) delete old.links; return old; });
+    const v5 = { ...current, formatVersion: 5, notes: v5Notes };
+    expect(parseBackup(JSON.stringify(v5)).formatVersion).toBe(5);
+    expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v5)))).copied).toBe(1);
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 4 }))).toThrow();
-    const v4Notes = current.notes.map(item => { const old = { ...item }; if ('inbox' in old) delete old.inbox; return old; });
+    const v4Notes = v5Notes.map(item => { const old = { ...item }; if ('inbox' in old) delete old.inbox; return old; });
     const v4 = { ...current, formatVersion: 4, notes: v4Notes };
     expect(parseBackup(JSON.stringify(v4)).formatVersion).toBe(4);
     expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v4)))).copied).toBe(1);
@@ -65,11 +73,35 @@ describe('backup', () => {
     expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(legacy)))).copied).toBe(1);
     expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, pinned: 'yes' })) }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, inbox: 'yes' })) }))).toThrow();
+    for (const links of [['not-a-uuid'], [dangling, dangling], [note.id]]) expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, links })) }))).toThrow();
     for (const tags of [['same', 'SAME'], [' spaced '], [''], ['bad\nname'], ['x'.repeat(41)], Array(21).fill('x')]) {
       expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, tags })) }))).toThrow();
     }
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 1 }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 999 }))).toThrow();
+  });
+  it('remaps links to imported copies and keeps missing references from pointing at unrelated local notes', async () => {
+    const repository = new NotesRepository(source);
+    const first = await repository.create('First');
+    const second = await repository.create('Second');
+    const missing = crypto.randomUUID();
+    await repository.addLink(first.id, second.id);
+    await source.notes.update(first.id, { links: [second.id, missing] });
+    const backup = await new BackupRepository(source).export('system');
+    const imported = new BackupRepository(destination);
+    await imported.importCopies(backup);
+    // Add a local record with the absent ID: imported dangling references must not attach to it.
+    await destination.notes.add({ ...second, id: missing, title: 'Unrelated local note' });
+    const result = await imported.importCopies(backup);
+    expect(result.copied).toBe(2);
+    const copies = await new NotesRepository(destination).list();
+    const firstCopy = copies.find(note => note.title === 'First' && note.id !== first.id)!;
+    const secondCopy = copies.find(note => note.title === 'Second' && note.id !== second.id)!;
+    expect(firstCopy.links).toContain(secondCopy.id);
+    expect(firstCopy.links).not.toContain(second.id);
+    expect(firstCopy.links).not.toContain(missing);
+    expect(firstCopy.links).toHaveLength(2);
+    expect(await destination.notes.get(firstCopy.links![1]!)).toBeUndefined();
   });
   it('preserves existing notes by importing colliding IDs as copies', async () => {
     const sourceNotes = new NotesRepository(source);

@@ -19,6 +19,7 @@ const noteV2Schema = noteV1Schema.extend({ favorite: z.boolean().optional() });
 const noteV3Schema = noteV2Schema.extend({ pinned: z.boolean().optional() });
 const noteV4Schema = noteV3Schema.extend({ tags: z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS).refine(validTags).optional() });
 const noteV5Schema = noteV4Schema.extend({ inbox: z.boolean().optional() });
+const noteV6Schema = noteV5Schema.extend({ links: z.array(id).max(100).refine(links => new Set(links).size === links.length).optional() });
 const bodySchema = z.object({ noteId: id, content: z.unknown(), plainText: text, contentVersion: z.literal(1) }).strict();
 const versionSchema = z.object({ id, noteId: id, title, content: z.unknown(), plainText: text, createdAt: time, reason: z.enum(['edit', 'trash', 'restore']) }).strict();
 const settingsSchema = z.object({ spellcheck: z.boolean() }).strict();
@@ -35,6 +36,7 @@ const backupSchema = z.discriminatedUnion('formatVersion', [
   z.object({ ...backupFields, formatVersion: z.literal(3), notes: z.array(noteV3Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, formatVersion: z.literal(4), notes: z.array(noteV4Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, formatVersion: z.literal(5), notes: z.array(noteV5Schema).max(20_000) }).strict(),
+  z.object({ ...backupFields, formatVersion: z.literal(6), notes: z.array(noteV6Schema).max(20_000) }).strict(),
 ]);
 type ParsedBackup = z.infer<typeof backupSchema>;
 export type Backup = Omit<ParsedBackup, 'bodies' | 'versions'> & { bodies: NoteBody[]; versions: NoteVersion[] };
@@ -92,6 +94,7 @@ export function parseBackup(input: string): Backup {
   const noteIds = new Set<string>();
   const dailyDates = new Set<string>();
   for (const note of data.notes) {
+    if ('links' in note && note.links?.includes(note.id)) throw new Error('Backup contains a self-link.');
     if (noteIds.has(note.id)) throw new Error('Backup contains duplicate note IDs.');
     noteIds.add(note.id);
     if (note.kind === 'note' && (note.dailyDate !== null || note.activeDailyDate !== undefined)) throw new Error('Backup contains invalid daily-note metadata.');
@@ -123,7 +126,7 @@ export class BackupRepository {
       const [notes, bodies, versions, preference, meta] = await Promise.all([this.db.notes.toArray(), this.db.noteBodies.toArray(), this.db.versions.toArray(), this.db.settings.get('preferences'), this.db.meta.toArray()]);
       const settings = settingsSchema.safeParse(preference?.value ?? { spellcheck: true });
       if (!settings.success) throw new Error('Settings are invalid; fix them before exporting.');
-      const backup = { format: 'second-brain-backup', formatVersion: 5, schemaVersion: 2, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length }, notes, bodies, versions, settings: settings.data, theme, meta };
+      const backup = { format: 'second-brain-backup', formatVersion: 6, schemaVersion: 2, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length }, notes, bodies, versions, settings: settings.data, theme, meta };
       // Check our own output too: a damaged local database should not yield an apparently valid backup.
       return parseBackup(JSON.stringify(backup));
     });
@@ -141,13 +144,26 @@ export class BackupRepository {
     return this.db.transaction('rw', this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, async () => {
       let copied = 0, convertedDailies = 0;
       const mapping = new Map<string, string>();
+      // Resolve every ID before writing links so copied notes point to copied targets.
       for (const item of data.notes) {
         const collision = await this.db.notes.get(item.id);
-        const newId = collision ? crypto.randomUUID() : item.id;
         if (collision) copied++;
-        mapping.set(item.id, newId);
-        const { activeDailyDate, favorite, pinned, tags, inbox, ...rest } = item as typeof item & { favorite?: boolean | undefined; pinned?: boolean | undefined; tags?: string[] | undefined; inbox?: boolean | undefined };
-        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }), ...(favorite === undefined ? {} : { favorite }), ...(pinned === undefined ? {} : { pinned }), ...(tags === undefined ? {} : { tags }), ...(inbox === undefined ? {} : { inbox }) };
+        mapping.set(item.id, collision ? crypto.randomUUID() : item.id);
+      }
+      const missing = new Map<string, string>();
+      for (const item of data.notes) {
+        const withLinks = item as typeof item & { links?: string[] | undefined };
+        for (const target of withLinks.links ?? []) {
+          if (!mapping.has(target) && !missing.has(target)) {
+            // Preserve broken links as broken rather than connecting to an unrelated local note.
+            missing.set(target, await this.db.notes.get(target) ? crypto.randomUUID() : target);
+          }
+        }
+      }
+      for (const item of data.notes) {
+        const newId = mapping.get(item.id)!;
+        const { activeDailyDate, favorite, pinned, tags, inbox, links, ...rest } = item as typeof item & { favorite?: boolean | undefined; pinned?: boolean | undefined; tags?: string[] | undefined; inbox?: boolean | undefined; links?: string[] | undefined };
+        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }), ...(favorite === undefined ? {} : { favorite }), ...(pinned === undefined ? {} : { pinned }), ...(tags === undefined ? {} : { tags }), ...(inbox === undefined ? {} : { inbox }), ...(links === undefined ? {} : { links: links.map(target => mapping.get(target) ?? missing.get(target)!) }) };
         if (note.activeDailyDate && await this.db.notes.where('activeDailyDate').equals(note.activeDailyDate).first()) {
           note = { ...note, kind: 'note', dailyDate: null };
           delete note.activeDailyDate;

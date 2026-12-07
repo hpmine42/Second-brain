@@ -119,6 +119,31 @@ export class NotesRepository {
     });
   }
 
+  /** Link metadata is stored transactionally and does not change document revisions. */
+  async addLink(sourceId: string, targetId: string): Promise<Note> {
+    if (sourceId === targetId) throw new Error('A note cannot link to itself.');
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const source = await this.db.notes.get(sourceId);
+      const target = await this.db.notes.get(targetId);
+      if (!source || source.deletedAt !== null || !target || target.deletedAt !== null) throw new NoteUnavailable();
+      const links = source.links ?? [];
+      if (links.includes(targetId)) throw new Error('This link already exists.');
+      if (links.length >= 100) throw new Error('A note can have at most 100 links.');
+      const updated = { ...source, links: [...links, targetId] };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+  async removeLink(sourceId: string, targetId: string): Promise<Note> {
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const source = await this.db.notes.get(sourceId);
+      if (!source || source.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...source, links: (source.links ?? []).filter(id => id !== targetId) };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
   async listVersions(id: string): Promise<NoteVersion[]> {
     return (await this.db.versions.where('noteId').equals(id).toArray()).sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
   }
