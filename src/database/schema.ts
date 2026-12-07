@@ -17,6 +17,8 @@ export interface Note {
   favorite?: boolean;
   /** Pinned notes sort ahead of other active notes; absent means false. */
   pinned?: boolean;
+  /** Locally scoped tags; absent means no tags. */
+  tags?: string[];
 }
 export interface NoteBody {
   noteId: string;

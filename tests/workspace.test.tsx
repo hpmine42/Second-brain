@@ -249,4 +249,45 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('adds, filters and removes tags while retaining failures', async () => {
+    const note = await notes.create('Tagged idea');
+    await notes.create('Another idea');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tagged idea/ }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Tag name' }), { target: { value: 'Research' } });
+    const failure = vi.spyOn(notes, 'addTag').mockRejectedValueOnce(new Error('quota'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not add the tag');
+    expect((screen.getByRole('textbox', { name: 'Tag name' }) as HTMLInputElement).value).toBe('Research');
+    failure.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    await screen.findByRole('button', { name: 'Remove tag Research' });
+    await waitFor(async () => expect((await notes.get(note.id))?.note.tags).toEqual(['Research']));
+    const filter = screen.getByRole('combobox', { name: 'Tag' });
+    await waitFor(() => expect(within(filter).getByRole('option', { name: 'Research' })).toBeDefined());
+    fireEvent.change(filter, { target: { value: 'research' } });
+    expect(screen.queryByRole('button', { name: /Another idea/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag Research' }));
+    await screen.findByText('No notes with this tag');
+    fireEvent.change(filter, { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: /Another idea/ })).toBeDefined();
+  });
+
+  it('never renders the previous active list as trash while the trash query is pending', async () => {
+    await notes.create('Not in trash');
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    const original = notes.listTrash.bind(notes);
+    const spy = vi.spyOn(notes, 'listTrash').mockImplementation(async () => { await blocked; return original(); });
+    try {
+      render(<App />);
+      expect(await screen.findByRole('button', { name: /Not in trash/ })).toBeDefined();
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Trash' }));
+      expect(await screen.findByText('Opening your library…')).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+      release();
+      await screen.findByText('Nothing in the trash');
+    } finally { release(); spy.mockRestore(); }
+  });
+
 });

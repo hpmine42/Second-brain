@@ -1,3 +1,4 @@
+import { MAX_TAGS, normalizeTag, tagKey } from './tags';
 import { BrainDatabase, type Note, type NoteBody, type NoteVersion } from './schema';
 
 export class RevisionConflict extends Error {
@@ -77,6 +78,31 @@ export class NotesRepository {
       const note = await this.db.notes.get(id);
       if (!note || note.deletedAt !== null) throw new NoteUnavailable();
       const updated = { ...note, pinned: !note.pinned };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
+  /** Mutate one label against the latest record, so independent tabs do not replace each other's tags. */
+  async addTag(id: string, value: string): Promise<Note> {
+    const tag = normalizeTag(value);
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const tags = note.tags ?? [];
+      if (tags.some(existing => tagKey(existing) === tagKey(tag))) throw new Error('This note already has that tag.');
+      if (tags.length >= MAX_TAGS) throw new Error(`A note can have at most ${MAX_TAGS} tags.`);
+      const updated = { ...note, tags: [...tags, tag] };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+  async removeTag(id: string, value: string): Promise<Note> {
+    const key = tagKey(normalizeTag(value));
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...note, tags: (note.tags ?? []).filter(tag => tagKey(tag) !== key) };
       await this.db.notes.put(updated);
       return updated;
     });

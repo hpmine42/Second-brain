@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
-- [ ] M5 — **partial:** favorites, a local favorites filter and pins; collections, tags and bulk organization remain.
+- [ ] M5 — **partial:** favorites, pins and basic per-note tags with a tag filter; collections, global tag management and bulk organization remain.
 - [ ] M6 — internal links, backlinks, related notes and graph.
 - [ ] M7 — **partial:** search, capture, daily notes and dashboard.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -79,3 +79,9 @@ A later CI component failure exposed a second possible race: a delayed older liv
 ## Pinned notes checkpoint
 
 Active notes can be pinned from the editor and sort before unpinned notes in All notes (including the favorites filter); within each group the existing last-updated order is retained. Pins are optional metadata, independent of the content revision and preserved through concurrent saves, trash/restore and JSON backup. The transactional toggle and live queries keep changes visible in other tabs. Backup format v3 preserves pins and favorites and still imports strict v1/v2 backups; earlier builds reject v3. Old tabs may fail to export a database containing pins until updated. This does not add custom ordering, collections, tags, bulk actions or pin filtering. M5 remains incomplete.
+
+## Tags and Pages verification checkpoint
+
+A note may have up to 20 local tags, each 1–40 characters. Tags are case-insensitive for duplicate checks and filtering, but retain their typed display case; whitespace is normalized and control characters rejected. Add/remove operations read the latest note in an IndexedDB transaction, so concurrent content and tag updates do not replace one another. Filtering is local to All notes and may be combined with favorites. Tags persist through trash/restore and backup v4; strict v1/v2/v3 imports remain supported. Tags are not global entities, cannot yet be renamed across notes, and are not part of text search, collections, Markdown exports or version snapshots. M5 remains incomplete.
+
+The previous PR #1 was merged by the repository owner before the definition of done. The GitHub Pages API reports a GitHub Actions source, and main workflow run 47872406610 built and tested the repository path but its deploy job was skipped by the existing gate. Live serving has not been verified. CI now additionally builds at `/` and executes Chromium browser tests there; the standard subpath matrix remains. No deployment or settings change was performed by this agent.

@@ -109,6 +109,33 @@ describe('notes repository', () => {
     await notes.togglePinned(first.id);
     expect((await notes.get(first.id))?.note.pinned).toBe(false);
   });
+  it('merges concurrent tag operations and content saves without lost labels', async () => {
+    const first = await notes.create('Tagged');
+    const otherDb = new BrainDatabase(db.name);
+    try {
+      const other = new NotesRepository(otherDb);
+      await Promise.all([notes.addTag(first.id, '  Project   One '), other.addTag(first.id, 'Ideas'), notes.save(first.id, first.rev, 'Edited', { type: 'doc' }, 'body')]);
+      const result = await notes.get(first.id);
+      expect(result?.note.tags?.sort()).toEqual(['Ideas', 'Project One']);
+      expect(result?.note.title).toBe('Edited');
+      expect(result?.note.rev).toBe(first.rev + 1);
+      await expect(notes.addTag(first.id, 'project one')).rejects.toThrow('already');
+      await expect(notes.addTag(first.id, 'bad\ncontrol')).rejects.toThrow('control');
+      await expect(notes.addTag(first.id, 'x'.repeat(41))).rejects.toThrow('1–40');
+      await Promise.all([notes.removeTag(first.id, 'ideas'), other.addTag(first.id, 'Next')]);
+      expect((await notes.get(first.id))?.note.tags?.sort()).toEqual(['Next', 'Project One']);
+      await notes.trash(first.id, result!.note.rev);
+      await expect(other.addTag(first.id, 'No')).rejects.toBeInstanceOf(NoteUnavailable);
+      await notes.restore(first.id, result!.note.rev + 1);
+      expect((await notes.get(first.id))?.note.tags?.sort()).toEqual(['Next', 'Project One']);
+    } finally { otherDb.close(); }
+  });
+  it('limits the number of tags without changing existing labels', async () => {
+    const note = await notes.create();
+    for (let i = 0; i < 20; i++) await notes.addTag(note.id, `tag ${i}`);
+    await expect(notes.addTag(note.id, 'extra')).rejects.toThrow('at most 20');
+    expect((await notes.get(note.id))?.note.tags).toHaveLength(20);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

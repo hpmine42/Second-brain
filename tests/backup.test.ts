@@ -26,22 +26,29 @@ describe('backup', () => {
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
   });
-  it('round-trips pins and favorites in v3 and accepts strict v1 and v2 backups', async () => {
+  it('round-trips tags, pins and favorites in v4 and accepts strict v1, v2 and v3 backups', async () => {
     const repository = new NotesRepository(source);
     const note = await repository.create('Starred');
     await repository.toggleFavorite(note.id);
     await repository.togglePinned(note.id);
+    await repository.addTag(note.id, 'Research');
     const current = await new BackupRepository(source).export('system');
-    expect(current.formatVersion).toBe(3);
+    expect(current.formatVersion).toBe(4);
     await new BackupRepository(destination).importCopies(current);
     expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.pinned).toBe(true);
-    const v2Notes = current.notes.map(item => { const old = { ...item }; if ('pinned' in old) delete old.pinned; return old; });
+    expect((await new NotesRepository(destination).get(note.id))?.note.tags).toEqual(['Research']);
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 3 }))).toThrow();
+    const v3Notes = current.notes.map(item => { const old = { ...item }; if ('tags' in old) delete old.tags; return old; });
+    const v3 = { ...current, formatVersion: 3, notes: v3Notes };
+    expect(parseBackup(JSON.stringify(v3)).formatVersion).toBe(3);
+    expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v3)))).copied).toBe(1);
+    const v2Notes = v3Notes.map(item => { const old = { ...item }; if ('pinned' in old) delete old.pinned; return old; });
     const v2 = { ...current, formatVersion: 2, notes: v2Notes };
     expect(parseBackup(JSON.stringify(v2)).formatVersion).toBe(2);
     const v2Result = await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v2)));
     expect(v2Result.copied).toBe(1);
-    const v2Copy = (await new NotesRepository(destination).list()).find(item => item.id !== note.id)!;
+    const v2Copy = (await new NotesRepository(destination).list()).find(item => item.id !== note.id && item.pinned === undefined)!
     expect(v2Copy.favorite).toBe(true);
     expect(v2Copy.pinned).toBeUndefined();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 2 }))).toThrow();
@@ -50,6 +57,9 @@ describe('backup', () => {
     expect(parseBackup(JSON.stringify(legacy)).formatVersion).toBe(1);
     expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(legacy)))).copied).toBe(1);
     expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, pinned: 'yes' })) }))).toThrow();
+    for (const tags of [['same', 'SAME'], [' spaced '], [''], ['bad\nname'], ['x'.repeat(41)], Array(21).fill('x')]) {
+      expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, tags })) }))).toThrow();
+    }
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 1 }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 999 }))).toThrow();
   });
