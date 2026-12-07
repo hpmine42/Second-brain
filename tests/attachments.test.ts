@@ -38,9 +38,10 @@ describe('attachments', () => {
     const note = await new NotesRepository(source).create('With attachment');
     const file = await new AttachmentRepository(source).add(note.id, 'bytes.bin', 'application/octet-stream', new Uint8Array([0, 1, 128, 255]));
     const backup = await new BackupRepository(source).export('system');
-    expect(backup.formatVersion).toBe(7);
-    if (backup.formatVersion !== 7) throw new Error('Wrong format');
+    expect(backup.formatVersion).toBe(8);
+    if (backup.formatVersion !== 8) throw new Error('Wrong format');
     expect(backup.attachments).toHaveLength(1);
+    expect(parseBackup(JSON.stringify({ ...backup, formatVersion: 7 })).formatVersion).toBe(7);
     expect(() => parseBackup(JSON.stringify({ ...backup, attachments: [{ ...backup.attachments[0], data: '!!!!' }] }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...backup, attachments: [{ ...backup.attachments[0], size: 5 }] }))).toThrow();
     const service = new BackupRepository(destination);

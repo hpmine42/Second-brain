@@ -4,7 +4,7 @@
 
 - Audited 2026-12-06: `main` at `25dcd55` has only `README.md` (`# Second-brain`). No application, workflows, or license exists to preserve. Default branch is `main`; development is on the Arena-provided feature branch.
 - Node's published release schedule identifies Node 26 as active LTS. The local environment initially provides Node 22.22.3. Current release tags checked via GitHub: checkout v7, setup-node v7, upload-pages-artifact v5, deploy-pages v5, upload-artifact v7. npm registry versions checked before scaffolding. Dependencies and advisories must be checked again as implementation progresses.
-- No deployment, repository settings changes, or Pages enablement are authorized.
+- At M0 deployment was not authorized; the later request explicitly authorizes Pages deployment and merging when complete.
 
 ## Milestones
 
@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, basic attachments, limited Markdown and trash.
-- [ ] M5 — **partial:** favorites, pins and basic per-note tags with a tag filter; collections, global tag management and bulk organization remain.
+- [ ] M5 — **partial:** favorites, pins, per-note tags and basic single-label collections with filters; global tag/collection management and bulk organization remain.
 - [ ] M6 — **partial:** explicit note-to-note links, backlinks and a bounded graph; inline links, richer related notes and graph refinement remain.
 - [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -101,3 +101,7 @@ An editor can link an active note to another active note, remove outgoing links,
 ## Attachment checkpoint
 
 Notes can store up to 20 local attachments of 5 MB each. Metadata and bytes are separate IndexedDB v3 tables and created/deleted atomically; trash retains attachments, permanent note deletion removes them. Attachments download as files and are never rendered in the app; open only files you trust. Backup v7 includes every attachment as validated base64, remaps IDs for imported copies, rejects missing/damaged bytes and rolls back on failure. Legacy v1–v6 backups are accepted. The entire encoded JSON backup remains capped at 25 MB and fails explicitly if it cannot include all data; attachments are excluded from Markdown and snapshot history. Save, back up and update every tab before the database upgrade; older app versions cannot open the new IndexedDB schema or read v7 backups. Inline images, file previews, large/streaming backups and physical-device quota/eviction checks remain unimplemented. M3, M4 and M8 remain incomplete.
+
+## Basic collection checkpoint
+
+Each active note can have one normalized collection label (1–40 characters), select an existing label or remove it. The note list filters collections case-insensitively in combination with tags, favorites and inbox. Labels are stored transactionally on notes independently of content revisions, survive trash/restore and update across tabs. There is no separate collection entity: empty collections disappear, differing display case may coexist, and there is no hierarchy, bulk organization, global rename, collection snapshots, Markdown metadata or collection search. Backup v8 preserves labels and accepts v1–v7; older builds reject v8 and may fail to export newer metadata. M5 remains incomplete.

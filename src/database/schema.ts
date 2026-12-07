@@ -23,6 +23,8 @@ export interface Note {
   inbox?: boolean;
   /** Explicit outgoing links to other notes, including temporarily unavailable targets. */
   links?: string[];
+  /** Optional single collection label; collections do not exist without notes. */
+  collection?: string;
 }
 export interface NoteBody {
   noteId: string;

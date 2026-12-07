@@ -83,3 +83,7 @@ Outgoing note links are optional metadata with up to 100 unique target UUIDs, ra
 ## 014 — Atomic local attachments and backup v7
 
 Database schema v3 adds separate attachment metadata and byte tables. A file is limited to 5 MB, 20 files per note; read/write/delete operations verify ownership and use transactions. Download uses an octet-stream blob rather than rendering untrusted files. Trash retains files and permanent deletion removes both records. v7 backup includes strictly validated binary data; incomplete or oversized exports fail rather than dropping files, and imports are atomic and remap IDs. The existing 25 MB whole-backup limit means users may need to manage attachment sizes. Attachments are not in Markdown or historical snapshots. Older tabs cannot use schema v3; save and update all tabs and retain a verified backup before upgrading.
+
+## 015 — Basic single-label collections and backup v8
+
+A collection is an optional normalized label attached to a note, rather than an independent entity. This enables a small, durable filter without an additional migration or dangling references; empty collections cannot exist and hierarchy/global management are not implemented. Transactional updates preserve concurrent content edits. Backup v8 validates and preserves the label, while v1–v7 remain readable. Older builds cannot read v8 and can reject export of notes with newer metadata.

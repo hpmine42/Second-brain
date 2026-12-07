@@ -21,6 +21,7 @@ const noteV3Schema = noteV2Schema.extend({ pinned: z.boolean().optional() });
 const noteV4Schema = noteV3Schema.extend({ tags: z.array(z.string().max(MAX_TAG_LENGTH)).max(MAX_TAGS).refine(validTags).optional() });
 const noteV5Schema = noteV4Schema.extend({ inbox: z.boolean().optional() });
 const noteV6Schema = noteV5Schema.extend({ links: z.array(id).max(100).refine(links => new Set(links).size === links.length).optional() });
+const noteV8Schema = noteV6Schema.extend({ collection: z.string().refine(value => validTags([value])).optional() });
 const bodySchema = z.object({ noteId: id, content: z.unknown(), plainText: text, contentVersion: z.literal(1) }).strict();
 const versionSchema = z.object({ id, noteId: id, title, content: z.unknown(), plainText: text, createdAt: time, reason: z.enum(['edit', 'trash', 'restore']) }).strict();
 const attachmentSchema = z.object({ id, noteId: id, name: z.string().refine(validAttachmentName), mime: z.string().max(120).regex(/^[\x20-\x7e]*$/), size: z.number().int().nonnegative().max(MAX_ATTACHMENT_BYTES), createdAt: time, data: z.string().max(4 * Math.ceil(MAX_ATTACHMENT_BYTES / 3)) }).strict();
@@ -40,6 +41,7 @@ const backupSchema = z.discriminatedUnion('formatVersion', [
   z.object({ ...backupFields, formatVersion: z.literal(5), notes: z.array(noteV5Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, formatVersion: z.literal(6), notes: z.array(noteV6Schema).max(20_000) }).strict(),
   z.object({ ...backupFields, schemaVersion: z.literal(3), counts: backupFields.counts.extend({ attachments: z.number().int().nonnegative() }), formatVersion: z.literal(7), notes: z.array(noteV6Schema).max(20_000), attachments: z.array(attachmentSchema).max(100_000) }).strict(),
+  z.object({ ...backupFields, schemaVersion: z.literal(3), counts: backupFields.counts.extend({ attachments: z.number().int().nonnegative() }), formatVersion: z.literal(8), notes: z.array(noteV8Schema).max(20_000), attachments: z.array(attachmentSchema).max(100_000) }).strict(),
 ]);
 type ParsedBackup = z.infer<typeof backupSchema>;
 type WithDocuments<T> = T extends unknown ? Omit<T, 'bodies' | 'versions'> & { bodies: NoteBody[]; versions: NoteVersion[] } : never;
@@ -106,7 +108,7 @@ export function parseBackup(input: string): Backup {
     if (note.kind === 'daily' && (!note.dailyDate || (note.deletedAt === null ? note.activeDailyDate !== note.dailyDate : note.activeDailyDate !== undefined))) throw new Error('Backup contains invalid daily-note metadata.');
     if (note.activeDailyDate) { if (dailyDates.has(note.activeDailyDate)) throw new Error('Backup contains duplicate daily notes.'); dailyDates.add(note.activeDailyDate); }
   }
-  if (data.formatVersion === 7) {
+  if (data.formatVersion === 7 || data.formatVersion === 8) {
     if (data.counts.attachments !== data.attachments.length) throw new Error('Backup attachment counts do not match its contents.');
     const attachmentIds = new Set<string>();
     const counts = new Map<string, number>();
@@ -151,7 +153,7 @@ export class BackupRepository {
         if (!(bytes instanceof Uint8Array) || bytes.byteLength !== file.size) throw new Error('An attachment is missing or damaged; no backup was generated.');
         return { ...file, data: encodeBytes(bytes) };
       });
-      const backup = { format: 'second-brain-backup', formatVersion: 7, schemaVersion: 3, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length, attachments: files.length }, notes, bodies, versions, attachments: files, settings: settings.data, theme, meta };
+      const backup = { format: 'second-brain-backup', formatVersion: 8, schemaVersion: 3, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: notes.length, bodies: bodies.length, versions: versions.length, attachments: files.length }, notes, bodies, versions, attachments: files, settings: settings.data, theme, meta };
       // Check our own output too: a damaged local database should not yield an apparently valid backup.
       return parseBackup(JSON.stringify(backup));
     });
@@ -188,8 +190,8 @@ export class BackupRepository {
       }
       for (const item of data.notes) {
         const newId = mapping.get(item.id)!;
-        const { activeDailyDate, favorite, pinned, tags, inbox, links, ...rest } = item as typeof item & { favorite?: boolean | undefined; pinned?: boolean | undefined; tags?: string[] | undefined; inbox?: boolean | undefined; links?: string[] | undefined };
-        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }), ...(favorite === undefined ? {} : { favorite }), ...(pinned === undefined ? {} : { pinned }), ...(tags === undefined ? {} : { tags }), ...(inbox === undefined ? {} : { inbox }), ...(links === undefined ? {} : { links: links.map(target => mapping.get(target) ?? missing.get(target)!) }) };
+        const { activeDailyDate, favorite, pinned, tags, inbox, links, collection, ...rest } = item as typeof item & { favorite?: boolean | undefined; pinned?: boolean | undefined; tags?: string[] | undefined; inbox?: boolean | undefined; links?: string[] | undefined; collection?: string | undefined };
+        let note: Note = { ...rest, id: newId, ...(activeDailyDate === undefined ? {} : { activeDailyDate }), ...(favorite === undefined ? {} : { favorite }), ...(pinned === undefined ? {} : { pinned }), ...(tags === undefined ? {} : { tags }), ...(inbox === undefined ? {} : { inbox }), ...(links === undefined ? {} : { links: links.map(target => mapping.get(target) ?? missing.get(target)!) }), ...(collection === undefined ? {} : { collection }) };
         if (note.activeDailyDate && await this.db.notes.where('activeDailyDate').equals(note.activeDailyDate).first()) {
           note = { ...note, kind: 'note', dailyDate: null };
           delete note.activeDailyDate;

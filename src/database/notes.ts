@@ -144,6 +144,19 @@ export class NotesRepository {
     });
   }
 
+  async setCollection(id: string, name: string | null): Promise<Note> {
+    const collection = name === null ? null : normalizeTag(name);
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...note };
+      if (collection === null) delete updated.collection;
+      else updated.collection = collection;
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
   async listVersions(id: string): Promise<NoteVersion[]> {
     return (await this.db.versions.where('noteId').equals(id).toArray()).sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
   }

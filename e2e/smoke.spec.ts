@@ -583,6 +583,8 @@ test('attachments survive reload, backup import and confirmed deletion', async (
   const attachments = page.getByRole('region', { name: 'Attachments' });
   await attachments.getByLabel('Add a file').setInputFiles({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([0, 1, 127, 128, 255]) });
   await expect(attachments.getByText(/sample.bin/)).toBeVisible();
+  // Attachment persistence is independent of the debounced note-content save.
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
   await page.reload();
   await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Note with attachment/ }).click();
   await expect(attachments.getByText(/sample.bin/)).toBeVisible();
@@ -596,7 +598,7 @@ test('attachments survive reload, backup import and confirmed deletion', async (
   await page.getByRole('button', { name: 'Download backup' }).click();
   const backup = await backupPromise;
   const json = JSON.parse((await readFile((await backup.path())!)).toString()) as { formatVersion: number; attachments: { data: string }[] };
-  expect(json.formatVersion).toBe(7);
+  expect(json.formatVersion).toBe(8);
   expect(Buffer.from(json.attachments[0]!.data, 'base64')).toEqual(Buffer.from([0, 1, 127, 128, 255]));
   await page.getByLabel('Choose a backup to import').setInputFiles((await backup.path())!);
   await page.getByRole('button', { name: 'Import notes' }).click();
@@ -613,4 +615,37 @@ test('attachments survive reload, backup import and confirmed deletion', async (
   await attachments.getByRole('button', { name: 'Remove attachment sample.bin' }).click();
   await confirm.getByRole('button', { name: 'Remove attachment', exact: true }).click();
   await expect(attachments.getByText(/sample.bin/)).toHaveCount(0);
+});
+
+test('collections filter notes and survive reload and another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Project note');
+  const collection = page.getByRole('region', { name: 'Note collection' });
+  await collection.getByLabel('New collection name').fill('Projects');
+  await collection.getByRole('button', { name: 'Set collection' }).click();
+  await expect(collection.getByRole('strong').filter({ hasText: 'Projects' })).toBeVisible();
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Other note');
+  await page.getByRole('textbox', { name: 'Note title' }).blur();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('combobox', { name: 'Collection', exact: true }).selectOption('projects');
+  const list = page.getByRole('region', { name: 'All notes' });
+  await expect(list.getByRole('button', { name: /Project note/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /Other note/ })).toHaveCount(0);
+  await list.getByRole('button', { name: /Project note/ }).click();
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Project note/ }).click();
+  await other.getByRole('region', { name: 'Note collection' }).getByRole('button', { name: 'Remove from collection' }).click();
+  await expect(collection.getByText('This note is not in a collection.')).toBeVisible();
+  await other.close();
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await expect(page.getByText('No notes in this collection')).toBeVisible();
+  await page.reload();
+  await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Project note/ }).click();
+  await expect(collection.getByText('This note is not in a collection.')).toBeVisible();
 });

@@ -36,7 +36,7 @@ describe('backup', () => {
     const dangling = crypto.randomUUID();
     await source.notes.update(note.id, { links: [dangling] });
     const exported = await new BackupRepository(source).export('system');
-    expect(exported.formatVersion).toBe(7);
+    expect(exported.formatVersion).toBe(8);
     const current = { format: exported.format, schemaVersion: 2, formatVersion: 6, appVersion: exported.appVersion, exportedAt: exported.exportedAt, counts: { notes: exported.counts.notes, bodies: exported.counts.bodies, versions: exported.counts.versions }, notes: exported.notes, bodies: exported.bodies, versions: exported.versions, settings: exported.settings, theme: exported.theme, meta: exported.meta };
     expect(parseBackup(JSON.stringify(current)).formatVersion).toBe(6);
     await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(current)));
@@ -81,6 +81,21 @@ describe('backup', () => {
     }
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 1 }))).toThrow();
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 999 }))).toThrow();
+  });
+  it('preserves collection labels in v8 and accepts v7 files with attachments', async () => {
+    const repository = new NotesRepository(source);
+    const note = await repository.create('Collection note');
+    await repository.setCollection(note.id, 'Research');
+    const backup = await new BackupRepository(source).export('system');
+    expect(backup.formatVersion).toBe(8);
+    if (backup.formatVersion !== 8) throw new Error('Wrong format');
+    await new BackupRepository(destination).importCopies(backup);
+    expect((await new NotesRepository(destination).get(note.id))?.note.collection).toBe('Research');
+    expect(() => parseBackup(JSON.stringify({ ...backup, formatVersion: 7 }))).toThrow();
+    const oldNotes = backup.notes.map(item => { const old = { ...item }; delete old.collection; return old; });
+    const v7 = { ...backup, formatVersion: 7, notes: oldNotes };
+    expect(parseBackup(JSON.stringify(v7)).formatVersion).toBe(7);
+    for (const collection of ['', ' spaced ', 'x'.repeat(41), 'bad\nname']) expect(() => parseBackup(JSON.stringify({ ...backup, notes: backup.notes.map(item => ({ ...item, collection })) }))).toThrow();
   });
   it('remaps links to imported copies and keeps missing references from pointing at unrelated local notes', async () => {
     const repository = new NotesRepository(source);

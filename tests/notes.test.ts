@@ -161,6 +161,19 @@ describe('notes repository', () => {
     await notes.removeLink(first.id, target.id);
     expect((await notes.get(first.id))?.note.links).toEqual([]);
   });
+  it('updates a collection independently of concurrent note saves', async () => {
+    const note = await notes.create('Grouped');
+    await Promise.all([notes.setCollection(note.id, '  Research   projects '), notes.save(note.id, note.rev, 'Edited', { type: 'doc' }, 'text')]);
+    const saved = await notes.get(note.id);
+    expect(saved?.note.collection).toBe('Research projects');
+    expect(saved?.note.title).toBe('Edited');
+    await notes.trash(note.id, saved!.note.rev);
+    await expect(notes.setCollection(note.id, 'Other')).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.restore(note.id, saved!.note.rev + 1);
+    expect((await notes.get(note.id))?.note.collection).toBe('Research projects');
+    await notes.setCollection(note.id, null);
+    expect((await notes.get(note.id))?.note.collection).toBeUndefined();
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

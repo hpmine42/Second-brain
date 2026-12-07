@@ -381,4 +381,23 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('organizes and filters notes by collection', async () => {
+    const grouped = await notes.create('Grouped');
+    await notes.create('Other');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Grouped/ }));
+    const section = await screen.findByRole('region', { name: 'Note collection' });
+    fireEvent.change(within(section).getByLabelText('New collection name'), { target: { value: 'Projects' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Set collection' }));
+    await waitFor(async () => expect((await notes.get(grouped.id))?.note.collection).toBe('Projects'));
+    const filter = screen.getByRole('combobox', { name: 'Collection' });
+    await waitFor(() => expect(within(filter).getByRole('option', { name: 'Projects' })).toBeDefined());
+    fireEvent.change(filter, { target: { value: 'projects' } });
+    expect(screen.queryByRole('button', { name: /Other/ })).toBeNull();
+    fireEvent.click(within(section).getByRole('button', { name: 'Remove from collection' }));
+    await screen.findByText('No notes in this collection');
+    fireEvent.change(filter, { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: /Other/ })).toBeDefined();
+  });
+
 });

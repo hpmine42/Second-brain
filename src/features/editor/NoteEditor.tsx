@@ -11,6 +11,7 @@ import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
 import { isSafeUrl } from '../../utils/urls';
+import { CollectionEditor } from '../collections/CollectionEditor';
 import { Attachments } from '../attachments/Attachments';
 import { LinkedNotes } from '../links/LinkedNotes';
 import { TagEditor } from '../tags/TagEditor';
@@ -27,6 +28,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   const [exporting, setExporting] = useState(false);
   const [favorite, setFavorite] = useState(Boolean(record.note.favorite));
   const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [collection, setCollection] = useState(record.note.collection);
   const [inbox, setInbox] = useState(Boolean(record.note.inbox));
   const [inboxBusy, setInboxBusy] = useState(false);
   const [tags, setTags] = useState(record.note.tags ?? []);
@@ -56,6 +58,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
       setFavorite(Boolean(fresh.note.favorite));
       setPinned(Boolean(fresh.note.pinned));
       setInbox(Boolean(fresh.note.inbox));
+      setCollection(fresh.note.collection);
       setTags(fresh.note.tags ?? []);
       if (!editor || fresh.note.rev <= controller.currentRevision) return;
       const draft = { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText };
@@ -173,6 +176,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     {saveState === 'failed' && <div className="error-banner" role="alert"><strong>{failure instanceof RevisionConflict ? 'This note changed in another window.' : 'Your changes could not be saved.'}</strong><p>Your draft is still in this window. {failure instanceof RevisionConflict ? 'Keep it as a new note to avoid overwriting the other version.' : 'Check browser storage and try again, or copy the text below before leaving.'}</p><div className="error-actions">{!(failure instanceof RevisionConflict) && <button className="button secondary" onClick={() => void controller.retry()}>Retry save</button>}<button className="button secondary" onClick={() => void keepCopy()}>Save draft as a new note</button></div><label>Draft text<textarea readOnly value={`${controller.currentDraft.title}\n\n${controller.currentDraft.plainText}`} /></label></div>}
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
     <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
+      <CollectionEditor noteId={record.note.id} collection={collection} runGuarded={runGuarded}/>
       <TagEditor noteId={record.note.id} tags={tags} runGuarded={runGuarded}/>
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
       <div className="markdown-export"><button type="button" className="text-button" disabled={exporting} onClick={() => void downloadMarkdown()}>{exporting ? 'Preparing Markdown…' : 'Export Markdown'}</button><span>For sharing; formatting may change. Use JSON backups for recovery.</span>{exportStatus && <span role="status">{exportStatus}</span>}</div>
