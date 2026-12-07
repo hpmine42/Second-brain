@@ -15,7 +15,7 @@
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, attachments, markdown and trash.
 - [ ] M5 — **partial:** favorites, pins and basic per-note tags with a tag filter; collections, global tag management and bulk organization remain.
 - [ ] M6 — internal links, backlinks, related notes and graph.
-- [ ] M7 — **partial:** search, capture, daily notes and dashboard.
+- [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
 - [ ] M9 — PWA, safe updates, install UX, settings and accessibility.
 - [ ] M10 — cross-browser E2E, performance/security/design review, documentation and PR.
@@ -60,7 +60,7 @@ Notes can be starred in the editor and filtered in All notes. Favorite metadata 
 
 ## Quick capture checkpoint
 
-All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. There is no dedicated inbox, background capture, sharing extension or persistent unsaved draft. M7 remains open.
+All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. At this earlier checkpoint there was no inbox; the later inbox checkpoint adds a local filter. Background capture, sharing extensions and persistent unsaved drafts remain absent. M7 remains open.
 
 ## Markdown export checkpoint
 
@@ -89,3 +89,7 @@ The previous PR #1 was merged by the repository owner before the definition of d
 ## Markdown import checkpoint
 
 A UTF-8 Markdown file up to 2 MB can be previewed and imported as a new regular note. The open editor is flushed first; a failed database write retains the preview, and neither the original file nor an existing note is overwritten. Common headings, marks, lists, tasks and simple tables are supported. HTML, images, relative/unsafe links and frontmatter other than the app's own title-only format are rejected; formatting can still change. Keep the original file. Markdown is not a lossless backup and attachments, arbitrary YAML, bulk import/export and broader interchange remain incomplete. M4 remains open.
+
+## Inbox checkpoint
+
+Quick capture now atomically creates a regular note marked for inbox processing. All notes has an inbox filter which can be combined with tags/favorites; the editor can mark any note processed or return it to the inbox without deleting it or changing its content revision. Metadata changes read the latest record transactionally, are observed across tabs and survive trash/restore and backup v5. v1–v4 imports remain supported. Existing captures from older builds stay ordinary notes and can be manually moved to the inbox. The filter is not a separate dashboard, share extension or persistent unsaved-capture recovery; M7 remains incomplete.

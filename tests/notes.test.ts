@@ -136,6 +136,19 @@ describe('notes repository', () => {
     await expect(notes.addTag(note.id, 'extra')).rejects.toThrow('at most 20');
     expect((await notes.get(note.id))?.note.tags).toHaveLength(20);
   });
+  it('keeps inbox state through concurrent saves and trash while capture creation is atomic', async () => {
+    const note = await notes.createFromDraft('Capture', { type: 'doc' }, 'draft', { inbox: true });
+    expect(note.inbox).toBe(true);
+    await Promise.all([notes.setInbox(note.id, false), notes.save(note.id, note.rev, 'Edited', { type: 'doc' }, 'body')]);
+    const saved = await notes.get(note.id);
+    expect(saved?.note.title).toBe('Edited');
+    expect(saved?.note.inbox).toBe(false);
+    await notes.setInbox(note.id, true);
+    await notes.trash(note.id, saved!.note.rev);
+    await expect(notes.setInbox(note.id, false)).rejects.toBeInstanceOf(NoteUnavailable);
+    await notes.restore(note.id, saved!.note.rev + 1);
+    expect((await notes.get(note.id))?.note.inbox).toBe(true);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

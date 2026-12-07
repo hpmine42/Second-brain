@@ -25,9 +25,9 @@ export class NotesRepository {
     return note;
   }
 
-  async createFromDraft(title: string, content: object, plainText: string): Promise<Note> {
+  async createFromDraft(title: string, content: object, plainText: string, options: { inbox?: boolean } = {}): Promise<Note> {
     const now = Date.now();
-    const note: Note = { id: crypto.randomUUID(), title, excerpt: plainText.slice(0, 180), kind: 'note', dailyDate: null, createdAt: now, updatedAt: now, deletedAt: null, rev: 1 };
+    const note: Note = { id: crypto.randomUUID(), title, excerpt: plainText.slice(0, 180), kind: 'note', dailyDate: null, createdAt: now, updatedAt: now, deletedAt: null, rev: 1, ...(options.inbox ? { inbox: true } : {}) };
     await this.db.transaction('rw', this.db.notes, this.db.noteBodies, async () => {
       await this.db.notes.add(note);
       await this.db.noteBodies.add({ noteId: note.id, content, plainText, contentVersion: 1 });
@@ -103,6 +103,17 @@ export class NotesRepository {
       const note = await this.db.notes.get(id);
       if (!note || note.deletedAt !== null) throw new NoteUnavailable();
       const updated = { ...note, tags: (note.tags ?? []).filter(tag => tagKey(tag) !== key) };
+      await this.db.notes.put(updated);
+      return updated;
+    });
+  }
+
+  /** Set inbox state on the latest record, independently of concurrent content edits. */
+  async setInbox(id: string, inbox: boolean): Promise<Note> {
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const note = await this.db.notes.get(id);
+      if (!note || note.deletedAt !== null) throw new NoteUnavailable();
+      const updated = { ...note, inbox };
       await this.db.notes.put(updated);
       return updated;
     });

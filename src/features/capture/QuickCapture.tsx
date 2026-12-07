@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { notes } from '../../database';
 
-/** A capture is a normal note, not an inbox item. Never discard text on accidental dismissal. */
+/** Captures are normal notes marked for inbox processing. Never discard text on accidental dismissal. */
 export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<boolean>; onCreated: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -33,7 +33,7 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
     setBusy(true); setError('');
     const paragraphs = text.split('\n').map(line => line ? { type: 'paragraph', content: [{ type: 'text', text: line }] } : { type: 'paragraph' });
     try {
-      const note = await notes.createFromDraft(title, { type: 'doc', content: paragraphs }, text);
+      const note = await notes.createFromDraft(title, { type: 'doc', content: paragraphs }, text, { inbox: true });
       reset(); onCreated(note.id);
     } catch { setError('Could not save this note. Your text is still here; check browser storage or copy it before leaving.'); }
     finally { setBusy(false); }
@@ -41,7 +41,7 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
   return <Dialog.Root open={open} onOpenChange={next => void changeOpen(next)}>
     <Dialog.Trigger asChild><button type="button" className="filter-toggle">Quick capture</button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="dialog-overlay"/><Dialog.Content className="dialog-content capture-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onPointerDownOutside={event => { if (busy || dirty) event.preventDefault(); }}>
-      <Dialog.Title className="dialog-title">Quick capture</Dialog.Title><Dialog.Description className="dialog-description">Save a thought as a new note. It stays on this device; this is not an inbox.</Dialog.Description>
+      <Dialog.Title className="dialog-title">Quick capture</Dialog.Title><Dialog.Description className="dialog-description">Save a thought to your inbox as a new note. It stays on this device until you process it.</Dialog.Description>
       <label htmlFor="capture-title">Title <span>(optional)</span></label><input id="capture-title" maxLength={100000} value={title} disabled={busy} onChange={event => { setTitle(event.target.value); setConfirmDiscard(false); }}/>
       <label htmlFor="capture-text">Text</label><textarea id="capture-text" maxLength={5000000} value={text} disabled={busy} onChange={event => { setText(event.target.value); setConfirmDiscard(false); }}/>
       {error && <p role="alert" className="dialog-error">{error}</p>}

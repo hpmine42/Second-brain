@@ -26,20 +26,27 @@ describe('backup', () => {
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
   });
-  it('round-trips tags, pins and favorites in v4 and accepts strict v1, v2 and v3 backups', async () => {
+  it('round-trips inbox, tags, pins and favorites in v5 and accepts strict v1–v4 backups', async () => {
     const repository = new NotesRepository(source);
     const note = await repository.create('Starred');
     await repository.toggleFavorite(note.id);
     await repository.togglePinned(note.id);
     await repository.addTag(note.id, 'Research');
+    await repository.setInbox(note.id, true);
     const current = await new BackupRepository(source).export('system');
-    expect(current.formatVersion).toBe(4);
+    expect(current.formatVersion).toBe(5);
     await new BackupRepository(destination).importCopies(current);
     expect((await new NotesRepository(destination).get(note.id))?.note.favorite).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.pinned).toBe(true);
     expect((await new NotesRepository(destination).get(note.id))?.note.tags).toEqual(['Research']);
+    expect((await new NotesRepository(destination).get(note.id))?.note.inbox).toBe(true);
+    expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 4 }))).toThrow();
+    const v4Notes = current.notes.map(item => { const old = { ...item }; if ('inbox' in old) delete old.inbox; return old; });
+    const v4 = { ...current, formatVersion: 4, notes: v4Notes };
+    expect(parseBackup(JSON.stringify(v4)).formatVersion).toBe(4);
+    expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v4)))).copied).toBe(1);
     expect(() => parseBackup(JSON.stringify({ ...current, formatVersion: 3 }))).toThrow();
-    const v3Notes = current.notes.map(item => { const old = { ...item }; if ('tags' in old) delete old.tags; return old; });
+    const v3Notes = v4Notes.map(item => { const old = { ...item }; if ('tags' in old) delete old.tags; return old; });
     const v3 = { ...current, formatVersion: 3, notes: v3Notes };
     expect(parseBackup(JSON.stringify(v3)).formatVersion).toBe(3);
     expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(v3)))).copied).toBe(1);
@@ -57,6 +64,7 @@ describe('backup', () => {
     expect(parseBackup(JSON.stringify(legacy)).formatVersion).toBe(1);
     expect((await new BackupRepository(destination).importCopies(parseBackup(JSON.stringify(legacy)))).copied).toBe(1);
     expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, pinned: 'yes' })) }))).toThrow();
+    expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, inbox: 'yes' })) }))).toThrow();
     for (const tags of [['same', 'SAME'], [' spaced '], [''], ['bad\nname'], ['x'.repeat(41)], Array(21).fill('x')]) {
       expect(() => parseBackup(JSON.stringify({ ...current, notes: current.notes.map(item => ({ ...item, tags })) }))).toThrow();
     }

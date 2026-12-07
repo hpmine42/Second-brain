@@ -19,6 +19,8 @@ export interface Note {
   pinned?: boolean;
   /** Locally scoped tags; absent means no tags. */
   tags?: string[];
+  /** Captures awaiting processing; absent means not in the inbox. */
+  inbox?: boolean;
 }
 export interface NoteBody {
   noteId: string;

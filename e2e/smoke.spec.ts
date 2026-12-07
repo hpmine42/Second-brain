@@ -516,3 +516,34 @@ test('imports supported Markdown as a new note without replacing the active draf
   await list.getByRole('button', { name: /Imported title/ }).click();
   await expect(page.getByRole('textbox', { name: 'Note body' })).toContainText('Some bold words');
 });
+
+test('inbox captures can be processed without deleting notes and fit a narrow screen', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Title (optional)').fill('Process this');
+  await dialog.getByLabel('Text', { exact: true }).fill('A thought in the inbox');
+  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByRole('button', { name: 'Mark as processed' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  for (const name of ['Add to favorites', 'Pin note', 'Mark as processed', 'Note history', 'Move note to trash']) {
+    const rect = await page.getByRole('button', { name }).boundingBox();
+    expect(rect).not.toBeNull();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(320);
+  }
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Show inbox' }).click();
+  await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Process this/ }).click();
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Process this/ }).click();
+  await other.getByRole('button', { name: 'Mark as processed' }).click();
+  await expect(page.getByRole('button', { name: 'Move to inbox' })).toBeVisible();
+  await other.close();
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await expect(page.getByText('Nothing in your inbox')).toBeVisible();
+  await page.getByRole('button', { name: 'Showing inbox' }).click();
+  await expect(page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Process this/ })).toBeVisible();
+});

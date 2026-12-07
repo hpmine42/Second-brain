@@ -71,3 +71,7 @@ Pins are optional per-note metadata, defaulting to false. Toggles read and write
 ## 011 — Per-note tags and backup format v4
 
 Tags are optional labels stored on each note, not mutable global entities. Transactional add/remove commands merge against current metadata, do not increment the document revision, and limit names to 40 characters and 20 labels per note. Matching is case-insensitive after trimming/collapsing whitespace; displayed case is retained. The list filter combines with favorites and does not change note content. This avoids a schema migration but does not provide global rename, collections or tag search. Backup v4 validates and preserves tags and accepts v1–v3; old builds reject v4, and may refuse exporting records containing new metadata until all tabs are updated. No metadata is silently discarded.
+
+## 012 — Local inbox state and backup v5
+
+Inbox is optional metadata on a normal note; capture creates the note and its inbox flag in one transaction. Explicit set operations read the current metadata and do not affect content revisions. Processing removes the inbox flag but never deletes the note. Backup v5 preserves the state, with strict v1–v4 imports supported; older builds reject v5 and may refuse to export newer fields. No backend, inbox-only data store, share extension or crash-persistent capture draft is introduced.

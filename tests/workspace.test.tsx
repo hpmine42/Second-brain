@@ -311,4 +311,37 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('shows captured notes in the inbox and processing does not delete the note', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick capture' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Title (optional)'), { target: { value: 'Inbox thought' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+    const processed = await screen.findByRole('button', { name: 'Mark as processed' });
+    await waitFor(async () => expect((await notes.list())[0]?.inbox).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Show inbox' }));
+    expect(await screen.findByRole('button', { name: /Inbox thought/ })).toBeDefined();
+    fireEvent.click(processed);
+    await screen.findByText('Nothing in your inbox');
+    expect((await notes.list())[0]?.title).toBe('Inbox thought');
+    expect((await notes.list())[0]?.inbox).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Showing inbox' }));
+    expect(await screen.findByRole('button', { name: /Inbox thought/ })).toBeDefined();
+  });
+
+  it('keeps a draft when changing inbox status fails', async () => {
+    const note = await notes.create('Draft in progress');
+    const failure = vi.spyOn(notes, 'setInbox').mockRejectedValueOnce(new Error('quota'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Draft in progress/ }));
+      const title = await screen.findByRole('textbox', { name: 'Note title' });
+      fireEvent.change(title, { target: { value: 'Important draft' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Move to inbox' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Could not change inbox status');
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Important draft');
+      expect((await notes.get(note.id))?.note.inbox).not.toBe(true);
+    } finally { failure.mockRestore(); }
+  });
+
 });

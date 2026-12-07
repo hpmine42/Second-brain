@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { TableKit } from '@tiptap/extension-table';
-import { Bold, Italic, List, ListOrdered, Heading2, Quote, Undo2, Redo2, Trash2, ArrowLeft, ListChecks, Table2, Code2, Star, Pin } from 'lucide-react';
+import { Bold, Italic, List, ListOrdered, Heading2, Quote, Undo2, Redo2, Trash2, ArrowLeft, ListChecks, Table2, Code2, Star, Pin, Inbox } from 'lucide-react';
 import { notes } from '../../database';
 import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
@@ -25,6 +25,8 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   const [exporting, setExporting] = useState(false);
   const [favorite, setFavorite] = useState(Boolean(record.note.favorite));
   const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [inbox, setInbox] = useState(Boolean(record.note.inbox));
+  const [inboxBusy, setInboxBusy] = useState(false);
   const [tags, setTags] = useState(record.note.tags ?? []);
   const [pinned, setPinned] = useState(Boolean(record.note.pinned));
   const [pinBusy, setPinBusy] = useState(false);
@@ -51,6 +53,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
       if (!fresh || fresh.note.deletedAt !== null) return;
       setFavorite(Boolean(fresh.note.favorite));
       setPinned(Boolean(fresh.note.pinned));
+      setInbox(Boolean(fresh.note.inbox));
       setTags(fresh.note.tags ?? []);
       if (!editor || fresh.note.rev <= controller.currentRevision) return;
       const draft = { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText };
@@ -102,6 +105,15 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
         catch { setActionError('Could not update this pin. The note may have been moved to trash in another window.'); }
       }, true);
     } finally { setPinBusy(false); }
+  }
+  async function changeInbox() {
+    setInboxBusy(true); setActionError('');
+    try {
+      await runGuarded(async () => {
+        try { await notes.setInbox(record.note.id, !inbox); }
+        catch { setActionError('Could not change inbox status. The note may have been moved to trash in another window.'); }
+      }, true);
+    } finally { setInboxBusy(false); }
   }
   async function trash() {
     setActionError('');
@@ -155,7 +167,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     { label: 'Redo', icon: Redo2, action: () => editor.chain().focus().redo().run(), active: false },
   ] : [];
   return <section className="editor-panel" aria-label="Note editor">
-    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Back to notes" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Note save status">{saveState === 'saved' ? 'Saved locally' : saveState === 'failed' ? 'Save failed' : 'Saving…'}</div><button type="button" className="icon-button favorite-action" aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={favorite} title={favorite ? 'Remove from favorites' : 'Add to favorites'} disabled={favoriteBusy} onClick={() => void toggleFavorite()}><Star size={18} fill={favorite ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={pinned ? 'Unpin note' : 'Pin note'} aria-pressed={pinned} title={pinned ? 'Unpin note' : 'Pin note'} disabled={pinBusy} onClick={() => void togglePin()}><Pin size={18} fill={pinned ? 'currentColor' : 'none'}/></button><VersionHistory noteId={record.note.id} onPrepare={prepareHistory} onRestore={restoreVersion}/><button type="button" className="icon-button danger-action" aria-label="Move note to trash" onClick={() => void trash()}><Trash2 size={18}/></button></div>
+    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Back to notes" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Note save status">{saveState === 'saved' ? 'Saved locally' : saveState === 'failed' ? 'Save failed' : 'Saving…'}</div><button type="button" className="icon-button favorite-action" aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={favorite} title={favorite ? 'Remove from favorites' : 'Add to favorites'} disabled={favoriteBusy} onClick={() => void toggleFavorite()}><Star size={18} fill={favorite ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={pinned ? 'Unpin note' : 'Pin note'} aria-pressed={pinned} title={pinned ? 'Unpin note' : 'Pin note'} disabled={pinBusy} onClick={() => void togglePin()}><Pin size={18} fill={pinned ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={inbox ? 'Mark as processed' : 'Move to inbox'} aria-pressed={inbox} title={inbox ? 'Mark as processed' : 'Move to inbox'} disabled={inboxBusy} onClick={() => void changeInbox()}><Inbox size={18}/></button><VersionHistory noteId={record.note.id} onPrepare={prepareHistory} onRestore={restoreVersion}/><button type="button" className="icon-button danger-action" aria-label="Move note to trash" onClick={() => void trash()}><Trash2 size={18}/></button></div>
     {saveState === 'failed' && <div className="error-banner" role="alert"><strong>{failure instanceof RevisionConflict ? 'This note changed in another window.' : 'Your changes could not be saved.'}</strong><p>Your draft is still in this window. {failure instanceof RevisionConflict ? 'Keep it as a new note to avoid overwriting the other version.' : 'Check browser storage and try again, or copy the text below before leaving.'}</p><div className="error-actions">{!(failure instanceof RevisionConflict) && <button className="button secondary" onClick={() => void controller.retry()}>Retry save</button>}<button className="button secondary" onClick={() => void keepCopy()}>Save draft as a new note</button></div><label>Draft text<textarea readOnly value={`${controller.currentDraft.title}\n\n${controller.currentDraft.plainText}`} /></label></div>}
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
     <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
