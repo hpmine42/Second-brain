@@ -3,8 +3,9 @@ import AxeBuilder from '@axe-core/playwright';
 
 async function expectNoOverflow(page: Page) {
   const detail = await page.evaluate(() => ({
-    innerWidth, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
-    offenders: [...document.querySelectorAll<HTMLElement>('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 0.5).slice(0, 12).map(el => ({ tag: el.tagName, className: el.className?.toString(), right: Math.round(el.getBoundingClientRect().right), width: Math.round(el.getBoundingClientRect().width) })),
+    innerWidth, scrollX, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+    step: document.querySelector('.tutorial h2')?.textContent,
+    offenders: [...document.querySelectorAll<HTMLElement>('body *')].filter(el => el.getBoundingClientRect().right + scrollX > innerWidth + 0.5).slice(0, 16).map(el => ({ tag: el.tagName, className: el.className?.toString(), left: Math.round(el.getBoundingClientRect().left + scrollX), right: Math.round(el.getBoundingClientRect().right + scrollX), width: Math.round(el.getBoundingClientRect().width), scrollWidth: el.scrollWidth })),
   }));
   expect(detail.scrollWidth, JSON.stringify(detail)).toBeLessThanOrEqual(detail.innerWidth);
 }
