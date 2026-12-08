@@ -113,3 +113,7 @@ Local full-text search now indexes tags and collection labels as well as titles 
 ## Backup reminder checkpoint
 
 When at least one saved or trashed note exists, the note list shows an in-app backup reminder if no download start was recorded or the last recorded start is at least seven days old. The reminder can be dismissed until the list view is reopened, and opening backup settings flushes the active editor. Other tabs' download-start changes are observed. The timestamp does not prove the download succeeded or include drafts in other tabs, and recent changes can make even a recent backup stale; verify files regularly. No background notifications, scheduling preference or automatic backups exist. M8 remains incomplete.
+
+## Automated accessibility checkpoint
+
+Playwright now runs axe-core WCAG 2.0/2.1 A and AA and 2.2 AA automated rules across the initial library, editor, destructive confirmation dialog, light/dark settings, dark editor, search and graph. The dialog test also uses keyboard Enter/Escape and checks focus returns to the trigger. Automated checks detect only a subset of barriers and do not replace keyboard, screen-reader, contrast, cognitive-accessibility or physical-device reviews; M2, M9 and M10 remain open.
