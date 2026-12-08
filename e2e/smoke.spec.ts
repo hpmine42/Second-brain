@@ -649,3 +649,31 @@ test('collections filter notes and survive reload and another tab', async ({ pag
   await page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Project note/ }).click();
   await expect(collection.getByText('This note is not in a collection.')).toBeVisible();
 });
+
+test('search follows tag and collection changes in another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Metadata search note');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Metadata search note/ }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search notes' });
+  await search.fill('botany');
+  await expect(page.getByText('No notes found.')).toBeVisible();
+  const tags = other.getByRole('region', { name: 'Note tags' });
+  await tags.getByLabel('Tag name').fill('botany');
+  await tags.getByRole('button', { name: 'Add tag' }).click();
+  await expect(page.getByRole('button', { name: /Metadata search note/ })).toBeVisible();
+  await tags.getByRole('button', { name: 'Remove tag botany' }).click();
+  await expect(page.getByText('No notes found.')).toBeVisible();
+  const collection = other.getByRole('region', { name: 'Note collection' });
+  await collection.getByLabel('New collection name').fill('Astronomy');
+  await collection.getByRole('button', { name: 'Set collection' }).click();
+  await search.fill('astronomy');
+  await expect(page.getByRole('button', { name: /Metadata search note/ })).toBeVisible();
+  await collection.getByRole('button', { name: 'Remove from collection' }).click();
+  await expect(page.getByText('No notes found.')).toBeVisible();
+  await other.close();
+});

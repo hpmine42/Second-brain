@@ -3,12 +3,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Search } from 'lucide-react';
 import { notes } from '../../database';
 import type { SearchHit } from './searchIndex';
+import type { Note } from '../../database/schema';
+
+// Metadata updates do not change the content revision. Include both in the index key.
+function indexKey(note: Note): string { return JSON.stringify([note.rev, note.tags ?? [], note.collection ?? '']); }
 import type { SearchMessage, SearchReply } from './search.worker';
 
 export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
   const list = useLiveQuery(() => notes.list(), []);
   const worker = useRef<Worker | null>(null);
-  const revisions = useRef(new Map<string, number>());
+  const revisions = useRef(new Map<string, string>());
   const request = useRef(0);
   const currentQuery = useRef('');
   const [query, setQuery] = useState('');
@@ -45,12 +49,12 @@ export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
       try {
         for (const note of list) {
           if (cancelled) return;
-          if (revisions.current.get(note.id) !== note.rev) {
+          if (revisions.current.get(note.id) !== indexKey(note)) {
             const record = await notes.get(note.id);
             if (cancelled) return;
-            if (record && record.note.deletedAt === null && record.note.rev === note.rev) {
-              instance.postMessage({ type: 'upsert', document: { id: note.id, title: note.title, body: record.body.plainText, updatedAt: note.updatedAt } } satisfies SearchMessage);
-              revisions.current.set(note.id, note.rev);
+            if (record && record.note.deletedAt === null && indexKey(record.note) === indexKey(note)) {
+              instance.postMessage({ type: 'upsert', document: { id: note.id, title: note.title, body: record.body.plainText, tags: (note.tags ?? []).join(' '), collection: note.collection ?? '', updatedAt: note.updatedAt } } satisfies SearchMessage);
+              revisions.current.set(note.id, indexKey(note));
             }
           }
           loaded++;
@@ -64,7 +68,7 @@ export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
   function changeQuery(value: string) { currentQuery.current = value; setQuery(value); setError(''); sendQuery(); }
   return <section className="search-page"><div className="section-eyebrow">YOUR LIBRARY</div><h1>Search</h1><p className="section-intro">Find a thought, a phrase, or a beginning.</p>
     <label className="search-field"><Search size={20} aria-hidden="true"/><span className="sr-only">Search notes</span><input ref={inputRef} type="search" value={query} onChange={event => changeQuery(event.target.value)} placeholder="Search your notes…" /></label>
-    <div className="search-meta" role="status">{progress.working ? `Preparing search · ${progress.loaded} of ${progress.total} notes` : query.trim() ? `${hits.length} ${hits.length === 1 ? 'result' : 'results'}${hits.length === 100 ? ' (first 100)' : ''}` : 'Search titles and note text'}</div>
+    <div className="search-meta" role="status">{progress.working ? `Preparing search · ${progress.loaded} of ${progress.total} notes` : query.trim() ? `${hits.length} ${hits.length === 1 ? 'result' : 'results'}${hits.length === 100 ? ' (first 100)' : ''}` : 'Search titles, note text, tags and collections'}</div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {!query.trim() ? <div className="search-empty"><h2>Find your way back.</h2><p>Search is private and runs on this device. Start with a word or a fragment.</p></div> : hits.length === 0 && !progress.working ? <div className="search-empty"><h2>No notes found.</h2><p>Try another word or a shorter phrase.</p></div> : <div className="search-results">{hits.map(hit => <button className="search-result" key={hit.id} onClick={() => onOpen(hit.id)}><strong>{hit.title}</strong><span>{hit.snippet || 'No additional text'}</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(hit.updatedAt)}</time></button>)}</div>}
   </section>;

@@ -105,3 +105,7 @@ Notes can store up to 20 local attachments of 5 MB each. Metadata and bytes are 
 ## Basic collection checkpoint
 
 Each active note can have one normalized collection label (1–40 characters), select an existing label or remove it. The note list filters collections case-insensitively in combination with tags, favorites and inbox. Labels are stored transactionally on notes independently of content revisions, survive trash/restore and update across tabs. There is no separate collection entity: empty collections disappear, differing display case may coexist, and there is no hierarchy, bulk organization, global rename, collection snapshots, Markdown metadata or collection search. Backup v8 preserves labels and accepts v1–v7; older builds reject v8 and may fail to export newer metadata. M5 remains incomplete.
+
+## Search metadata checkpoint
+
+Local full-text search now indexes tags and collection labels as well as titles and note text. Tag and collection edits do not increment content revisions, so the search index tracks an explicit metadata signature; updates and removals in other tabs refresh results. Search remains capped at 100 results, does not filter by metadata, and does not provide a command palette, highlighting or measured real-device latency. M7 remains incomplete.
