@@ -158,6 +158,27 @@ export class BackupRepository {
       return parseBackup(JSON.stringify(backup));
     });
   }
+  /** Export one saved note, not its linked neighbours. A full-library backup remains preferable. */
+  async exportNote(noteId: string, theme: Backup['theme']): Promise<Backup> {
+    return this.db.transaction('r', [this.db.notes, this.db.noteBodies, this.db.versions, this.db.settings, this.db.meta, this.db.attachments, this.db.attachmentData], async () => {
+      const [note, body, versions, preference, meta, attachments] = await Promise.all([
+        this.db.notes.get(noteId), this.db.noteBodies.get(noteId), this.db.versions.where('noteId').equals(noteId).toArray(),
+        this.db.settings.get('preferences'), this.db.meta.toArray(), this.db.attachments.where('noteId').equals(noteId).toArray(),
+      ]);
+      if (!note || !body) throw new Error('This saved note or its body is unavailable; no backup was generated.');
+      if (attachments.reduce((total, file) => total + 4 * Math.ceil(file.size / 3), 0) > MAX_BACKUP_BYTES) throw new Error('This note’s attachments exceed the 25 MB backup limit; no backup was generated.');
+      const data = await this.db.attachmentData.bulkGet(attachments.map(file => file.id));
+      const settings = settingsSchema.safeParse(preference?.value ?? { spellcheck: true });
+      if (!settings.success) throw new Error('Settings are invalid; fix them before exporting.');
+      const files = attachments.map((file, index) => {
+        const bytes = data[index]?.bytes;
+        if (!(bytes instanceof Uint8Array) || bytes.byteLength !== file.size) throw new Error('An attachment is missing or damaged; no backup was generated.');
+        return { ...file, data: encodeBytes(bytes) };
+      });
+      const backup = { format: 'second-brain-backup', formatVersion: 8, schemaVersion: 3, appVersion: '0.1.0', exportedAt: Date.now(), counts: { notes: 1, bodies: 1, versions: versions.length, attachments: files.length }, notes: [note], bodies: [body], versions, attachments: files, settings: settings.data, theme, meta };
+      return parseBackup(JSON.stringify(backup));
+    });
+  }
   async lastExportStarted(): Promise<number | null> {
     const entry = await this.db.meta.get('lastExportStarted');
     return typeof entry?.value === 'number' ? entry.value : null;

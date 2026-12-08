@@ -809,3 +809,31 @@ test('graph pages and filters a large library and exposes off-page links', async
   await page.locator('.graph-list').getByRole('button', { name: 'Graph sample 61', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Graph sample 61');
 });
+
+test('single-note backup flushes the draft and imports the attachment as a copy', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  const title = page.getByRole('textbox', { name: 'Note title' });
+  await title.fill('One-note backup');
+  const attachments = page.getByRole('region', { name: 'Attachments' });
+  await attachments.getByLabel('Add a file').setInputFiles({ name: 'one.bin', mimeType: 'application/octet-stream', buffer: Buffer.from([7, 128, 255]) });
+  await expect(attachments.getByText(/one.bin/)).toBeVisible();
+  await title.fill('Updated before note backup');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Back up this note' }).click();
+  const download = await downloading;
+  const backupPath = (await download.path())!;
+  const backup = JSON.parse((await readFile(backupPath)).toString()) as { counts: { notes: number; attachments: number }; notes: { title: string }[]; attachments: { data: string }[] };
+  expect(backup.counts).toMatchObject({ notes: 1, attachments: 1 });
+  expect(backup.notes[0]?.title).toBe('Updated before note backup');
+  expect(Buffer.from(backup.attachments[0]!.data, 'base64')).toEqual(Buffer.from([7, 128, 255]));
+  await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).click();
+  await page.getByLabel('Choose a backup to import').setInputFiles(backupPath);
+  await page.getByRole('button', { name: 'Import notes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Imported' })).toContainText('1 notes');
+  await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  const rows = page.getByRole('region', { name: 'All notes' }).getByRole('button', { name: /Updated before note backup/ });
+  await expect(rows).toHaveCount(2);
+  await rows.first().click();
+  await expect(attachments.getByText(/one.bin/)).toBeVisible();
+});

@@ -127,3 +127,8 @@ Repository tests cover active and trashed notes, destination merging, case-only 
 ## Paged graph checkpoint
 
 A component regression covers moving off the last page when live deletion reduces the result count, unavailable targets, filtering and opening a note. Desktop/mobile Chromium tests seed 62 synthetic notes, page through them, filter and navigate an off-page target. Initial raw IndexedDB test setup bypassed Dexie live-query notifications and produced an empty view; reloading after seeding made the test read the intended database. Node 26 lint/typecheck, 99 unit/component tests, root/subpath builds, 68 desktop/mobile Chromium subpath and 34 root Chromium executions passed. Automated axe scans include the graph, but do not prove complete accessibility. CI/WebKit and real-device large-library performance remain unverified.
+
+
+## Single-note recovery backup checkpoint
+
+Repository tests cover scoped export of saved body, history, metadata and binary attachments; validation/import; missing bytes; independent size limits; and not marking a full backup as started. A component test simulates export failure and confirms the current draft is saved and remains visible. Browser tests download a note, verify exact content and bytes, import a copy and reopen its attachment. Node 26 lint/typecheck, 102 unit/component tests, root/subpath builds, 70 desktop/mobile Chromium subpath and 35 root Chromium executions passed. CI/WebKit, real-device download and storage limits remain unverified. The tests do not claim that separately imported links reconnect or that a multi-part full-library backup exists.

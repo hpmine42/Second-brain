@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { database, notes } from '../src/database';
 import { localDate } from '../src/database/notes';
 import { AttachmentRepository } from '../src/database/attachments';
+import { BackupRepository } from '../src/database/backup';
 
 beforeEach(async () => {
   // jsdom has no layout engine; ProseMirror asks for caret rectangles while typing.
@@ -462,6 +463,20 @@ describe('workspace', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Rename collection' }));
       expect(await within(dialog).findByRole('alert')).toBeDefined();
       expect((await notes.get(note.id))?.note.collection).toBe('Before');
+    } finally { failure.mockRestore(); }
+  });
+
+  it('retains the saved note when single-note backup preparation fails', async () => {
+    const note = await notes.create('Backup error');
+    const failure = vi.spyOn(BackupRepository.prototype, 'exportNote').mockRejectedValueOnce(new Error('Simulated backup read error'));
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: /Backup error/ }));
+      fireEvent.change(await screen.findByRole('textbox', { name: 'Note title' }), { target: { value: 'Preserved draft' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Back up this note' }));
+      expect((await screen.findByRole('alert')).textContent).toContain('Simulated backup read error');
+      expect((await notes.get(note.id))?.note.title).toBe('Preserved draft');
+      expect((screen.getByRole('textbox', { name: 'Note title' }) as HTMLInputElement).value).toBe('Preserved draft');
     } finally { failure.mockRestore(); }
   });
 

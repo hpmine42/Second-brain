@@ -99,3 +99,7 @@ Global tag rename scans active and trashed note labels and captures the exact af
 ## 018 — Confirmed atomic collection rename
 
 A collection rename is a transaction over existing per-note labels, including trash; it checks the exact member IDs captured when the confirmation opened. Renaming to an existing label combines the groups; it does not create a separate collection entity or alter note content revisions. Failure rolls back all writes. Snapshots do not contain collection metadata.
+
+## 019 — Single-note backup as a bounded recovery aid
+
+An editor-initiated export first freezes interaction and flushes its draft, then reads one note, body, versions and attachment bytes in a single IndexedDB transaction. It emits the existing strictly validated v8 format, subject to the same 25 MB cap and no silent attachment omission. This is not a full backup: excluded linked notes are absent and links may not reconnect across independent copy imports. The full-backup reminder is not reset by a single-note download. A per-note file is not a streaming/multipart full-library recovery solution.

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BrainDatabase } from '../src/database/schema';
 import { NotesRepository } from '../src/database/notes';
+import { AttachmentRepository } from '../src/database/attachments';
 import { BackupRepository, parseBackup } from '../src/database/backup';
 
 let source: BrainDatabase, destination: BrainDatabase;
@@ -25,6 +26,36 @@ describe('backup', () => {
     expect((await new NotesRepository(destination).get(trashed.id))?.note.deletedAt).not.toBeNull();
     expect(await destination.versions.count()).toBe(await source.versions.count());
     expect((await destination.settings.get('preferences'))?.value).toEqual({ spellcheck: false });
+  });
+  it('exports only one saved note with attachments and history, retaining broken link metadata', async () => {
+    const repository = new NotesRepository(source);
+    const first = await repository.create('Saved note'); const other = await repository.create('Not included');
+    await repository.addLink(first.id, other.id);
+    await repository.setCollection(first.id, 'Work');
+    await repository.save(first.id, first.rev, 'Edited note', doc('kept'), 'kept');
+    await new AttachmentRepository(source).add(first.id, 'sample.bin', 'application/octet-stream', new Uint8Array([0, 128, 255]));
+    const backup = await new BackupRepository(source).exportNote(first.id, 'system');
+    expect(backup.formatVersion).toBe(8);
+    if (backup.formatVersion !== 8) throw new Error('Unexpected format');
+    expect(backup.counts).toMatchObject({ notes: 1, bodies: 1, versions: 1, attachments: 1 });
+    expect(backup.notes[0]?.links).toEqual([other.id]);
+    await new BackupRepository(destination).importCopies(backup);
+    expect((await new NotesRepository(destination).get(first.id))?.note.collection).toBe('Work');
+    expect((await new AttachmentRepository(destination).get(first.id, backup.attachments[0]!.id)).bytes).toEqual(new Uint8Array([0, 128, 255]));
+    expect(await new NotesRepository(destination).get(other.id)).toBeUndefined();
+    await source.attachmentData.clear();
+    await expect(new BackupRepository(source).exportNote(first.id, 'system')).rejects.toThrow('missing or damaged');
+    await expect(new BackupRepository(source).exportNote(other.id + 'missing', 'system')).rejects.toThrow('unavailable');
+  });
+  it('limits one-note exports independently and refuses oversized attachment sets', async () => {
+    const repository = new NotesRepository(source);
+    const small = await repository.create('Small'); const large = await repository.create('Large');
+    for (let i = 0; i < 4; i++) await source.attachments.add({ id: crypto.randomUUID(), noteId: large.id, name: `large${i}.bin`, mime: '', size: 5 * 1024 * 1024, createdAt: 0 });
+    const service = new BackupRepository(source);
+    expect((await service.exportNote(small.id, 'system')).notes).toHaveLength(1);
+    expect(await service.lastExportStarted()).toBeNull();
+    await expect(service.exportNote(large.id, 'system')).rejects.toThrow('25 MB');
+    await expect(service.export('system')).rejects.toThrow('25 MB');
   });
   it('round-trips links and metadata in v6 and accepts strict v1–v5 backups', async () => {
     const repository = new NotesRepository(source);

@@ -6,7 +6,8 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { TableKit } from '@tiptap/extension-table';
 import { Bold, Italic, List, ListOrdered, Heading2, Quote, Undo2, Redo2, Trash2, ArrowLeft, ListChecks, Table2, Code2, Star, Pin, Inbox } from 'lucide-react';
-import { notes } from '../../database';
+import { database, notes } from '../../database';
+import { readTheme } from '../appearance/theme';
 import { RevisionConflict } from '../../database/notes';
 import type { Note, NoteBody } from '../../database/schema';
 import { AutosaveController, type SaveState } from './AutosaveController';
@@ -26,6 +27,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   const [actionError, setActionError] = useState('');
   const [exportStatus, setExportStatus] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [favorite, setFavorite] = useState(Boolean(record.note.favorite));
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [collection, setCollection] = useState(record.note.collection);
@@ -92,6 +94,22 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
       setExportStatus('Markdown download started. Verify the file was saved.');
     } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not export this note as Markdown.'); }
     finally { setExporting(false); }
+  }
+  async function downloadNoteBackup() {
+    setBackingUp(true); setActionError(''); setExportStatus('');
+    try {
+      await runGuarded(async () => {
+        try {
+          const { BackupRepository } = await import('../../database/backup');
+          const backup = await new BackupRepository(database).exportNote(record.note.id, readTheme());
+          const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+          const anchor = document.createElement('a'); anchor.href = url; anchor.download = `second-brain-note-${record.note.id}.json`;
+          document.body.appendChild(anchor); anchor.click(); anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+          setExportStatus('Single-note backup download started. Verify the file was saved.');
+        } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not prepare this note backup.'); }
+      });
+    } finally { setBackingUp(false); }
   }
   async function toggleFavorite() {
     setFavoriteBusy(true); setActionError('');
@@ -180,6 +198,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
       <TagEditor noteId={record.note.id} tags={tags} runGuarded={runGuarded}/>
       <div className="format-toolbar" role="toolbar" aria-label="Text formatting">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
       <div className="markdown-export"><button type="button" className="text-button" disabled={exporting} onClick={() => void downloadMarkdown()}>{exporting ? 'Preparing Markdown…' : 'Export Markdown'}</button><span>For sharing; formatting may change. Use JSON backups for recovery.</span>{exportStatus && <span role="status">{exportStatus}</span>}</div>
+      <div className="markdown-export"><button type="button" className="text-button" disabled={backingUp} onClick={() => void downloadNoteBackup()}>{backingUp ? 'Preparing note backup…' : 'Back up this note'}</button><span>Includes saved content, history and attachments, up to 25 MB. Other notes are not included; links between separately imported copies may not reconnect. Verify the file; it is not encrypted.</span></div>
       {editor?.isActive('table') && <div className="table-toolbar" role="toolbar" aria-label="Table actions">
         <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
       </div>}

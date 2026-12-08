@@ -133,3 +133,7 @@ Settings can rename collection labels across active notes and trash after confir
 ## Paged graph checkpoint
 
 The graph can filter active-note titles and excerpts and page through all matching notes instead of permanently excluding notes after the first 60. Each diagram remains capped at 60 nodes for responsiveness and shows only edges within that page. The accessible directed list identifies active targets outside the page, allows opening them and indicates unavailable targets. It adjusts when live changes reduce the number of pages. It is not a force-directed, full-library diagram or a full-text graph search, and 5,000-note real-device performance remains unverified; M6 remains incomplete.
+
+## Single-note recovery backup checkpoint
+
+The editor can flush its current draft and download a v8 JSON backup of that saved note, metadata, snapshots and attachment bytes. It checks and imports through the existing strict backup format and the same 25 MB per-file limit. This offers a recovery option when the whole library is too large, without silently omitting attachments. It contains only the selected note and does not validate or include other notes; links to excluded targets remain unresolved and can fail to reconnect when separately imported notes are copied due to ID collisions. It is not a full-library backup and does not reset the full-backup reminder. Single notes larger than 25 MB still cannot be exported this way. M8 remains incomplete: there is no streaming or automatic multi-part full-library backup.
