@@ -4,7 +4,7 @@ export const tutorialSteps: { id: string; view: TutorialView; title: string; tex
   { id: 'notes', view: 'notes', title: 'Deine Notizen', text: 'Hier findest du alle Notizen. Tippe eine an, um sie zu öffnen.' },
   { id: 'create', view: 'notes', title: 'Notiz erstellen', text: 'Mit dem Plus erstellst du eine Notiz. Änderungen werden automatisch gespeichert.' },
   { id: 'capture', view: 'notes', title: 'Idee festhalten', text: 'Mit Schnellerfassung landet eine Idee direkt im Eingang.' },
-  { id: 'organize', view: 'notes', title: 'Ordnen und verknüpfen', text: 'Öffne eine Notiz für Tags, Sammlungen und Verbindungen.' },
+  { id: 'organize', view: 'notes', title: 'Ordnen und verknüpfen', text: 'Unter dem Notiztext findest du Tags, Sammlungen und Verbindungen.' },
   { id: 'daily', view: 'notes', title: 'Tagesnotizen', text: 'Mit Heute öffnest du eine Tagesnotiz. Weitere Daten findest du unter „Filter & mehr“.' },
   { id: 'search', view: 'search', title: 'Suchen', text: 'Suche nach Wörtern, Tags oder Sammlungen.' },
   { id: 'graph', view: 'graph', title: 'Verbindungen', text: 'Die Übersicht zeigt verknüpfte Notizen.' },

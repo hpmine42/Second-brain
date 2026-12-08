@@ -355,6 +355,7 @@ test('exports the current note as Markdown while offline', async ({ page, contex
   await page.getByRole('textbox', { name: 'Notiztitel' }).fill('A "quoted" title');
   await page.getByRole('textbox', { name: 'Notiztext' }).fill('An offline thought to export.');
   const downloadPromise = page.waitForEvent('download');
+  await page.getByText('Exportieren & sichern', { exact: true }).click();
   await page.getByRole('button', { name: 'Markdown exportieren' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^note-[0-9a-f-]+\.md$/);
@@ -827,6 +828,7 @@ test('single-note backup flushes the draft and imports the attachment as a copy'
   await expect(attachments.getByText(/one.bin/)).toBeVisible();
   await title.fill('Updated before note backup');
   const downloading = page.waitForEvent('download');
+  await page.getByText('Exportieren & sichern', { exact: true }).click();
   await page.getByRole('button', { name: 'Diese Notiz sichern' }).click();
   const download = await downloading;
   const backupPath = (await download.path())!;

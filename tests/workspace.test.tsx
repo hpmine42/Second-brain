@@ -480,6 +480,7 @@ describe('workspace', () => {
       render(<App />);
       fireEvent.click(await screen.findByRole('button', { name: /Backup error/ }));
       fireEvent.change(await screen.findByRole('textbox', { name: 'Notiztitel' }), { target: { value: 'Preserved draft' } });
+      fireEvent.click(screen.getByText('Exportieren & sichern'));
       fireEvent.click(screen.getByRole('button', { name: 'Diese Notiz sichern' }));
       expect((await screen.findByRole('alert')).textContent).toContain('Die Notizsicherung konnte nicht erstellt werden');
       expect((await notes.get(note.id))?.note.title).toBe('Preserved draft');

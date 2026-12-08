@@ -38,3 +38,34 @@ test('primary screens and confirmation dialog have no automated WCAG A/AA violat
   await expect(page.locator('.graph-list')).toBeVisible();
   await check(page);
 });
+
+test('writing comes before note details on desktop and mobile', async ({ page }) => {
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Notiz erstellen', exact: true }).click();
+    const body = page.getByRole('textbox', { name: 'Notiztext' });
+    await expect(body).toBeVisible();
+    await body.fill('Ein Gedanke');
+    const bodyBox = await body.boundingBox();
+    const detailsBox = await page.locator('#note-details').boundingBox();
+    expect(bodyBox).not.toBeNull();
+    expect(detailsBox).not.toBeNull();
+    expect(detailsBox!.y).toBeGreaterThan(bodyBox!.y);
+    await page.getByRole('link', { name: 'Notizdetails' }).click();
+    await expect(page.getByRole('heading', { name: 'Ordnen & ergänzen' })).toBeVisible();
+    await page.getByText('Exportieren & sichern', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Diese Notiz sichern' })).toBeVisible();
+    const dimensions = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width);
+    await check(page);
+  }
+});
+
+test('redesigned editor supports dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Notiz erstellen', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Notiztext' })).toBeVisible();
+  await check(page);
+});
