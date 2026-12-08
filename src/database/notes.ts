@@ -57,6 +57,18 @@ export class NotesRepository {
     });
   }
 
+  /** Read metadata and bodies from one snapshot, preserving order and missing entries. */
+  async getMany(ids: string[]): Promise<({ note: Note; body: NoteBody } | undefined)[]> {
+    if (ids.length === 0) return [];
+    return this.db.transaction('r', this.db.notes, this.db.noteBodies, async () => {
+      const [metadata, bodies] = await Promise.all([this.db.notes.bulkGet(ids), this.db.noteBodies.bulkGet(ids)]);
+      return ids.map((_, index) => {
+        const note = metadata[index], body = bodies[index];
+        return note && body ? { note, body } : undefined;
+      });
+    });
+  }
+
   async list(): Promise<Note[]> {
     return (await this.db.notes.orderBy('updatedAt').reverse().toArray()).filter(note => note.deletedAt === null).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }

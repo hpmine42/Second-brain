@@ -17,6 +17,14 @@ describe('notes repository', () => {
     expect((await db.versions.where('noteId').equals(created.id).toArray())[0]?.title).toBe('');
     expect((await notes.list()).map(n => n.id)).toEqual([created.id]);
   });
+  it('reads ordered metadata and bodies in one snapshot and preserves missing slots', async () => {
+    const first = await notes.create('First'); const second = await notes.create('Second');
+    await notes.save(second.id, second.rev, 'Edited', { type: 'doc' }, 'body');
+    const records = await notes.getMany([second.id, crypto.randomUUID(), first.id]);
+    expect(records.map(record => record?.note.title)).toEqual(['Edited', undefined, 'First']);
+    expect(records[0]?.body.plainText).toBe('body');
+    expect(await notes.getMany([])).toEqual([]);
+  });
   it('rejects stale concurrent writes without overwriting the winner', async () => {
     const note = await notes.create();
     const writes = await Promise.allSettled([

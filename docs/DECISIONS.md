@@ -107,3 +107,7 @@ An editor-initiated export first freezes interaction and flushes its draft, then
 ## 020 — Production meta content security policy
 
 Static GitHub Pages cannot set custom response headers, so the production Vite build injects a meta CSP before the theme script and derives its SHA-256 hash from the exact inline script. Same-origin scripts, styles, fonts, connections and workers remain available; styles permit inline declarations for the existing editor/UI, and data/blob images and blob workers are allowed. Objects, frames, external form actions and base URLs are blocked. Development builds intentionally omit the policy for Vite's injected development client. This does not isolate other sites on the same GitHub Pages origin, prevent all injection, or implement HTTP-only directives such as frame-ancestors.
+
+## 021 — Batched search reads and worker completion barrier
+
+Search reads metadata and bodies together in bounded 32-note IndexedDB transactions, sends batches to the worker and yields periodically. A final query reply confirms the worker processed earlier indexing messages before the UI claims preparation is finished. Missing records or worker failures surface an incomplete-search warning. The change does not virtualize the note list, bound the worker's entire message queue or promise performance on large documents or physical devices.
