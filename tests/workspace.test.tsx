@@ -400,4 +400,29 @@ describe('workspace', () => {
     expect(await screen.findByRole('button', { name: /Other/ })).toBeDefined();
   });
 
+  it('offers a backup reminder and saves the open draft before opening backup settings', async () => {
+    const original = await notes.create('Initial reminder note');
+    render(<App />);
+    const reminder = await screen.findByRole('complementary', { name: 'Backup reminder' });
+    fireEvent.click(await screen.findByRole('button', { name: /Initial reminder note/ }));
+    const title = await screen.findByRole('textbox', { name: 'Note title' });
+    fireEvent.change(title, { target: { value: 'Saved before backup' } });
+    fireEvent.click(within(reminder).getByRole('button', { name: 'Open backup settings' }));
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeDefined();
+    expect((await notes.get(original.id))?.note.title).toBe('Saved before backup');
+    expect(await screen.findByRole('button', { name: 'Download backup' })).toBeDefined();
+  });
+  it('updates reminder across tabs when a download starts and can dismiss for this view', async () => {
+    await notes.create('Reminder');
+    render(<App />);
+    const reminder = await screen.findByRole('complementary', { name: 'Backup reminder' });
+    await database.meta.put({ key: 'lastExportStarted', value: Date.now() });
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Backup reminder' })).toBeNull());
+    await database.meta.put({ key: 'lastExportStarted', value: 0 });
+    const again = await screen.findByRole('complementary', { name: 'Backup reminder' });
+    expect(reminder).not.toBe(again);
+    fireEvent.click(within(again).getByRole('button', { name: 'Dismiss for now' }));
+    expect(screen.queryByRole('complementary', { name: 'Backup reminder' })).toBeNull();
+  });
+
 });

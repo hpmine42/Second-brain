@@ -97,3 +97,8 @@ Repository tests cover transactional concurrent content edits, normalization, tr
 ## Search metadata checkpoint
 
 Search index tests cover adding and removing tag and collection terms. A browser test keeps search open in one tab while another adds and removes tags and a collection, confirming results appear and disappear without content revision changes. Node 26 lint, typecheck, 87 unit/component tests and root/subpath builds pass; all 56 subpath desktop/mobile Chromium and 28 root Chromium browser tests pass locally. CI/WebKit and real-device performance remain to be verified.
+
+
+## Backup reminder checkpoint
+
+Unit tests cover no notes, never, due, recent, invalid and future timestamps. Component tests verify live changes, dismissal and flushing a draft before opening backup settings; targeted desktop/mobile Chromium tests download a backup and check the saved title. An initial test exposed the component comparing a newly recorded timestamp against its earlier mount time; the live query now records its observation time. Reminder only runs while the note list is mounted, and a download start is not evidence of a saved or up-to-date backup. Node 26 lint, typecheck, 90 unit/component tests and root/subpath builds passed; 58 desktop/mobile Chromium subpath and 29 root Chromium executions passed locally. WebKit and physical-device checks remain outstanding.

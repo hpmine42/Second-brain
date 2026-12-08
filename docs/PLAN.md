@@ -109,3 +109,7 @@ Each active note can have one normalized collection label (1–40 characters), s
 ## Search metadata checkpoint
 
 Local full-text search now indexes tags and collection labels as well as titles and note text. Tag and collection edits do not increment content revisions, so the search index tracks an explicit metadata signature; updates and removals in other tabs refresh results. Search remains capped at 100 results, does not filter by metadata, and does not provide a command palette, highlighting or measured real-device latency. M7 remains incomplete.
+
+## Backup reminder checkpoint
+
+When at least one saved or trashed note exists, the note list shows an in-app backup reminder if no download start was recorded or the last recorded start is at least seven days old. The reminder can be dismissed until the list view is reopened, and opening backup settings flushes the active editor. Other tabs' download-start changes are observed. The timestamp does not prove the download succeeded or include drafts in other tabs, and recent changes can make even a recent backup stale; verify files regularly. No background notifications, scheduling preference or automatic backups exist. M8 remains incomplete.

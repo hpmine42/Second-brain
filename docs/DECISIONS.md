@@ -87,3 +87,7 @@ Database schema v3 adds separate attachment metadata and byte tables. A file is 
 ## 015 — Basic single-label collections and backup v8
 
 A collection is an optional normalized label attached to a note, rather than an independent entity. This enables a small, durable filter without an additional migration or dangling references; empty collections cannot exist and hierarchy/global management are not implemented. Transactional updates preserve concurrent content edits. Backup v8 validates and preserves the label, while v1–v7 remain readable. Older builds cannot read v8 and can reject export of notes with newer metadata.
+
+## 016 — In-app backup reminder
+
+A seven-day reminder is calculated from the locally recorded download-start timestamp and all saved/trash notes, not a claim of a completed or current backup. A missing, invalid or future timestamp triggers a reminder. The user can dismiss it for the current view and the settings action uses guarded navigation, flushing the active editor. No timer runs while the app is closed and no notification, automatic export or cross-device coordination is implied.

@@ -677,3 +677,22 @@ test('search follows tag and collection changes in another tab', async ({ page, 
   await expect(page.getByText('No notes found.')).toBeVisible();
   await other.close();
 });
+
+test('backup reminder opens settings after saving the current draft', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  const title = page.getByRole('textbox', { name: 'Note title' });
+  await title.fill('Reminder saved draft');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  const reminder = page.getByRole('complementary', { name: 'Backup reminder' });
+  await expect(reminder).toBeVisible();
+  await reminder.getByRole('button', { name: 'Open backup settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download backup' }).click();
+  const file = await download;
+  const backup = JSON.parse((await readFile((await file.path())!)).toString()) as { notes: { title: string }[] };
+  expect(backup.notes.map(note => note.title)).toContain('Reminder saved draft');
+  await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
+  await expect(reminder).toHaveCount(0);
+});
