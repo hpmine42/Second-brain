@@ -107,3 +107,8 @@ Unit tests cover no notes, never, due, recent, invalid and future timestamps. Co
 ## Automated accessibility checkpoint
 
 The `e2e/accessibility.spec.ts` suite uses axe-core WCAG 2.0/2.1 A and AA plus 2.2 AA rule tags on library, editor, confirmation dialog, light/dark settings, dark editor, search and graph. It checks keyboard Enter/Escape and restoration of focus to the delete trigger. Targeted desktop/mobile Chromium scans passed for 2.0/2.1; the 2.2 run initially collided with another Playwright process sharing `test-results` and failed due to missing trace files rather than an accessibility assertion. Runs must not share an output directory concurrently. The corrected non-overlapping full subpath run passed 60 desktop/mobile Chromium tests including WCAG 2.2 AA, and root Chromium passed all 30 tests. Lint, typecheck, 90 unit/component tests, root/subpath builds and audit passed. Automated axe coverage is not WCAG conformance, nor a substitute for screen readers, comprehensive keyboard use or real devices. The new WebKit checks are pending CI.
+
+
+## Related-note suggestions checkpoint
+
+Unit tests cover shared metadata, case-insensitive matching, ranking, limits and excluding trash, self and already linked notes. A browser test confirms the suggestion appears, explains the match, opens after saving the source, and creates no backlink; Node 26 lint/typecheck, 92 unit/component tests, root/subpath builds, 62 desktop/mobile Chromium subpath and 31 root Chromium executions passed locally. CI/WebKit and performance on large real libraries are pending.

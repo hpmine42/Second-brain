@@ -696,3 +696,27 @@ test('backup reminder opens settings after saving the current draft', async ({ p
   await page.getByRole('button', { name: 'All notes', exact: true }).or(page.getByRole('button', { name: 'Notes', exact: true })).filter({ visible: true }).click();
   await expect(reminder).toHaveCount(0);
 });
+
+test('related notes use shared labels and safely open without creating a link', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Related target');
+  const tags = page.getByRole('region', { name: 'Note tags' });
+  await tags.getByLabel('Tag name').fill('Botany');
+  await tags.getByRole('button', { name: 'Add tag' }).click();
+  await expect(tags.getByRole('button', { name: 'Remove tag Botany' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Related source');
+  await tags.getByLabel('Tag name').fill('botany');
+  await tags.getByRole('button', { name: 'Add tag' }).click();
+  const links = page.getByRole('region', { name: 'Linked notes' });
+  await expect(links.getByText('Tags: botany')).toBeVisible();
+  await links.getByRole('button', { name: 'Related target', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Related target');
+  await expect(links.getByText('No backlinks yet.')).toBeVisible();
+  await links.getByRole('button', { name: 'Related source', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Related source');
+});

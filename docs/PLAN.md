@@ -117,3 +117,7 @@ When at least one saved or trashed note exists, the note list shows an in-app ba
 ## Automated accessibility checkpoint
 
 Playwright now runs axe-core WCAG 2.0/2.1 A and AA and 2.2 AA automated rules across the initial library, editor, destructive confirmation dialog, light/dark settings, dark editor, search and graph. The dialog test also uses keyboard Enter/Escape and checks focus returns to the trigger. Automated checks detect only a subset of barriers and do not replace keyboard, screen-reader, contrast, cognitive-accessibility or physical-device reviews; M2, M9 and M10 remain open.
+
+## Related-note suggestions checkpoint
+
+The Linked notes panel shows up to five active notes sharing tags or a collection, excluding the current note and existing links/backlinks. Suggestions are ranked by number of shared labels, then recent content update, and list the matching labels; selecting one flushes the open editor before navigation. They are derived locally and never create links or change notes. No semantic ranking, inline links, graph expansion or large-library performance guarantee is implemented; M6 remains incomplete.
