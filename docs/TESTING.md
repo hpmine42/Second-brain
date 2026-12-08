@@ -122,3 +122,8 @@ Repository tests cover active and trashed notes, case-only rename, destination c
 ## Global collection rename checkpoint
 
 Repository tests cover active and trashed notes, destination merging, case-only rename, membership conflict, concurrent content edits and rollback on simulated write failure. A component test keeps the confirmation open and existing label intact after failure. Node 26 lint/typecheck, 98 unit/component tests, root/subpath builds, 66 desktop/mobile Chromium subpath and 33 root Chromium executions passed locally, including cancellation/confirmation and cross-tab updates. Large-library performance, physical devices and CI/WebKit remain to be verified.
+
+
+## Paged graph checkpoint
+
+A component regression covers moving off the last page when live deletion reduces the result count, unavailable targets, filtering and opening a note. Desktop/mobile Chromium tests seed 62 synthetic notes, page through them, filter and navigate an off-page target. Initial raw IndexedDB test setup bypassed Dexie live-query notifications and produced an empty view; reloading after seeding made the test read the intended database. Node 26 lint/typecheck, 99 unit/component tests, root/subpath builds, 68 desktop/mobile Chromium subpath and 34 root Chromium executions passed. Automated axe scans include the graph, but do not prove complete accessibility. CI/WebKit and real-device large-library performance remain unverified.

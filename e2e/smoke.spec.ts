@@ -778,3 +778,34 @@ test('renames a collection after confirmation and follows the change in another 
   await expect(collection.getByRole('strong')).toHaveText('After');
   await other.close();
 });
+
+test('graph pages and filters a large library and exposes off-page links', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(async () => {
+    const open = indexedDB.open('second-brain-app-v1');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => { open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error); });
+    const transaction = db.transaction(['notes', 'noteBodies'], 'readwrite');
+    const ids = Array.from({ length: 62 }, () => crypto.randomUUID());
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]!;
+      const title = `Graph sample ${String(i).padStart(2, '0')}`;
+      transaction.objectStore('notes').add({ id, title, excerpt: '', kind: 'note', dailyDate: null, createdAt: i, updatedAt: 1000 - i, deletedAt: null, rev: 1, ...(i === 0 ? { links: [ids[61]] } : {}) });
+      transaction.objectStore('noteBodies').add({ noteId: id, content: { type: 'doc', content: [{ type: 'paragraph' }] }, plainText: '', contentVersion: 1 });
+    }
+    await new Promise<void>((resolve, reject) => { transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error); });
+    db.close();
+  });
+  // Raw IndexedDB seeding bypasses Dexie's live-query notifications; reload to read the seeded database.
+  await page.reload();
+  await page.getByRole('button', { name: 'Graph', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Showing 1–60 of 62' })).toBeVisible();
+  const first = page.locator('.graph-list > li').filter({ has: page.getByRole('button', { name: 'Graph sample 00', exact: true }) });
+  await expect(first).toContainText('Graph sample 61 (outside page)');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Showing 61–62 of 62' })).toBeVisible();
+  await expect(page.locator('.graph-list').getByRole('button', { name: 'Graph sample 61', exact: true })).toBeVisible();
+  await page.getByLabel('Filter by title or excerpt').fill('sample 00');
+  await expect(page.getByRole('status').filter({ hasText: 'Showing 1–1 of 1' })).toBeVisible();
+  await page.locator('.graph-list').getByRole('button', { name: 'Graph sample 61', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Graph sample 61');
+});

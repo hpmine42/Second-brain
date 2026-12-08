@@ -129,3 +129,7 @@ Settings can rename a tag across active and trashed notes after a confirmation s
 ## Global collection rename checkpoint
 
 Settings can rename collection labels across active notes and trash after confirmation, including combining groups by naming an existing collection. The dialog captures the exact affected note IDs; an IndexedDB transaction checks that membership has not changed and atomically updates labels while preserving concurrent content saves. A mismatch or write failure leaves all labels unchanged; cancel and reopen to review the current membership. Collection metadata is not included in content history, so verify a backup before bulk operations. Collections are still per-note labels, not hierarchical entities, and cannot be empty; broader bulk organization remains. M5 is incomplete.
+
+## Paged graph checkpoint
+
+The graph can filter active-note titles and excerpts and page through all matching notes instead of permanently excluding notes after the first 60. Each diagram remains capped at 60 nodes for responsiveness and shows only edges within that page. The accessible directed list identifies active targets outside the page, allows opening them and indicates unavailable targets. It adjusts when live changes reduce the number of pages. It is not a force-directed, full-library diagram or a full-text graph search, and 5,000-note real-device performance remains unverified; M6 remains incomplete.
