@@ -781,6 +781,8 @@ test('renames a collection after confirmation and follows the change in another 
 
 test('graph pages and filters a large library and exposes off-page links', async ({ page }) => {
   await page.goto('./');
+  // Wait for Dexie to finish opening the real schema before raw IndexedDB seeding.
+  await expect(page.getByRole('region', { name: 'All notes' }).getByRole('heading', { name: 'A fresh page awaits' })).toBeVisible({ timeout: 30_000 });
   await page.evaluate(async () => {
     const open = indexedDB.open('second-brain-app-v1');
     const db = await new Promise<IDBDatabase>((resolve, reject) => { open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error); });
