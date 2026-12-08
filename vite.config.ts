@@ -29,7 +29,7 @@ export default defineConfig({
     injectRegister: null,
     includeAssets: ['mark.svg', 'mark-maskable.svg', 'icons/*.png'],
     manifest: {
-      name: 'SECOND BRAIN', short_name: 'Second Brain', description: 'A private home for notes and ideas.',
+      name: 'SECOND BRAIN', short_name: 'Second Brain', description: 'Ein privater Ort für deine Notizen und Ideen.', lang: 'de',
       id: './', start_url: './', scope: './', display: 'standalone',
       theme_color: '#f7f6f0', background_color: '#f7f6f0', categories: ['productivity', 'utilities'],
       icons: [

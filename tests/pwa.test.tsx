@@ -10,7 +10,7 @@ describe('PWA update prompt', () => {
     let finish!: (value: boolean) => void;
     const prepareReload = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
     render(<PwaStatus prepareReload={prepareReload} cancelReload={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Save and reload' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern und neu laden' }));
     expect(prepareReload).toHaveBeenCalledOnce();
     expect(mock.update).not.toHaveBeenCalled();
     finish(true);
@@ -18,8 +18,8 @@ describe('PWA update prompt', () => {
   });
   it('does not update when flushing fails', async () => {
     render(<PwaStatus prepareReload={async () => false} cancelReload={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Save and reload' }));
-    await waitFor(() => expect(screen.getByText('An update is ready.')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern und neu laden' }));
+    await waitFor(() => expect(screen.getByText('Ein Update ist verfügbar.')).toBeTruthy());
     expect(mock.update).not.toHaveBeenCalled();
   });
 });

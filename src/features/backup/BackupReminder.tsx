@@ -20,5 +20,5 @@ export function BackupReminder({ onOpen }: { onOpen: () => void }) {
     return () => window.clearInterval(timer);
   }, []);
   if (!status || dismissed || !backupReminderDue(status.count, status.last, Math.max(now, status.checkedAt))) return null;
-  return <aside className="backup-reminder" aria-label="Backup reminder"><strong>Remember your backup</strong><p>Start a backup regularly and verify the file was saved. Downloads are not encrypted.</p><div><button type="button" className="text-button" onClick={onOpen}>Open backup settings</button><button type="button" className="text-button" onClick={() => setDismissed(true)}>Dismiss for now</button></div></aside>;
+  return <aside className="backup-reminder" aria-label="Sicherungserinnerung"><strong>Denk an deine Sicherung</strong><p>Sichere regelmäßig und prüfe die Datei. Downloads sind nicht verschlüsselt.</p><div><button type="button" className="text-button" onClick={onOpen}>Sicherung öffnen</button><button type="button" className="text-button" onClick={() => setDismissed(true)}>Später</button></div></aside>;
 }

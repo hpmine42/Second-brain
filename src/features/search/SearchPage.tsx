@@ -9,7 +9,7 @@ import type { Note } from '../../database/schema';
 function indexKey(note: Note): string { return JSON.stringify([note.rev, note.tags ?? [], note.collection ?? '']); }
 import type { SearchMessage, SearchReply } from './search.worker';
 
-export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
+export function SearchPage({ onOpen, autoFocus = true }: { onOpen: (id: string) => void; autoFocus?: boolean }) {
   const list = useLiveQuery(() => notes.list(), []);
   const worker = useRef<Worker | null>(null);
   const revisions = useRef(new Map<string, string>());
@@ -36,12 +36,12 @@ export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
         if (readingComplete.current) setProgress(previous => ({ ...previous, working: false }));
       }
     };
-    instance.onerror = () => setError('Search could not start. Try reopening this page.');
+    instance.onerror = () => setError('Die Suche konnte nicht gestartet werden. Öffne sie erneut.');
     // The worker starts empty when this component mounts.
     revisions.current.clear();
-    inputRef.current?.focus();
     return () => { instance.terminate(); worker.current = null; };
   }, []);
+  useEffect(() => { if (autoFocus) inputRef.current?.focus(); }, [autoFocus]);
   useEffect(() => {
     if (!list || !worker.current) return;
     let cancelled = false;
@@ -64,7 +64,7 @@ export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
           const documents: SearchDocument[] = [];
           for (let i = 0; i < changed.length; i++) {
             const note = changed[i]!, record = records[i];
-            if (!record) { setError('A note or its body could not be read for search. Your notes have not been changed.'); continue; }
+            if (!record) { setError('Eine Notiz konnte für die Suche nicht gelesen werden. Deine Notizen sind unverändert.'); continue; }
             if (record.note.deletedAt === null && indexKey(record.note) === indexKey(note)) {
               documents.push({ id: note.id, title: note.title, body: record.body.plainText, tags: (note.tags ?? []).join(' '), collection: note.collection ?? '', updatedAt: note.updatedAt });
               revisions.current.set(note.id, indexKey(note));
@@ -78,15 +78,15 @@ export function SearchPage({ onOpen }: { onOpen: (id: string) => void }) {
           }
         }
         if (!cancelled) { setProgress({ loaded, total: list.length, working: true }); readingComplete.current = true; sendQuery(); }
-      } catch { if (!cancelled) { setError('Could not read notes for search. Your notes have not been changed.'); setProgress(previous => ({ ...previous, working: false })); } }
+      } catch { if (!cancelled) { setError('Notizen konnten für die Suche nicht gelesen werden. Sie bleiben unverändert.'); setProgress(previous => ({ ...previous, working: false })); } }
     })();
     return () => { cancelled = true; };
   }, [list]);
   function changeQuery(value: string) { currentQuery.current = value; setQuery(value); sendQuery(); }
-  return <section className="search-page"><div className="section-eyebrow">YOUR LIBRARY</div><h1>Search</h1><p className="section-intro">Find a thought, a phrase, or a beginning.</p>
-    <label className="search-field"><Search size={20} aria-hidden="true"/><span className="sr-only">Search notes</span><input ref={inputRef} type="search" value={query} onChange={event => changeQuery(event.target.value)} placeholder="Search your notes…" /></label>
-    <div className="search-meta" role="status">{error ? 'Search may be incomplete' : progress.working ? `Preparing search · ${progress.loaded} of ${progress.total} notes` : query.trim() ? `${hits.length} ${hits.length === 1 ? 'result' : 'results'}${hits.length === 100 ? ' (first 100)' : ''}` : 'Search titles, note text, tags and collections'}</div>
+  return <section className="search-page"><div className="section-eyebrow">DEINE NOTIZEN</div><h1>Suche</h1><p className="section-intro">Finde deine Gedanken wieder.</p>
+    <label className="search-field"><Search size={20} aria-hidden="true"/><span className="sr-only">Notizen durchsuchen</span><input ref={inputRef} type="search" value={query} onChange={event => changeQuery(event.target.value)} placeholder="Notizen durchsuchen…" /></label>
+    <div className="search-meta" role="status">{error ? 'Suche möglicherweise unvollständig' : progress.working ? `Suche wird vorbereitet · ${progress.loaded} von ${progress.total} Notizen` : query.trim() ? `${hits.length} ${hits.length === 1 ? 'Ergebnis' : 'Ergebnisse'}${hits.length === 100 ? ' (erste 100)' : ''}` : 'Titel, Text, Tags und Sammlungen durchsuchen'}</div>
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {!query.trim() ? <div className="search-empty"><h2>Find your way back.</h2><p>Search is private and runs on this device. Start with a word or a fragment.</p></div> : hits.length === 0 && !progress.working && !error ? <div className="search-empty"><h2>No notes found.</h2><p>Try another word or a shorter phrase.</p></div> : <div className="search-results">{hits.map(hit => <button className="search-result" key={hit.id} onClick={() => onOpen(hit.id)}><strong>{hit.title}</strong><span>{hit.snippet || 'No additional text'}</span><time>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(hit.updatedAt)}</time></button>)}</div>}
+    {!query.trim() ? <div className="search-empty"><h2>Finde deine Notizen.</h2><p>Die Suche läuft nur auf diesem Gerät. Gib ein Wort ein.</p></div> : hits.length === 0 && !progress.working && !error ? <div className="search-empty"><h2>Keine Notizen gefunden.</h2><p>Versuche ein anderes Wort.</p></div> : <div className="search-results">{hits.map(hit => <button className="search-result" key={hit.id} onClick={() => onOpen(hit.id)}><strong>{hit.title}</strong><span>{hit.snippet || 'Kein weiterer Text'}</span><time>{new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(hit.updatedAt)}</time></button>)}</div>}
   </section>;
 }

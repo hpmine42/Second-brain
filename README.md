@@ -42,3 +42,7 @@ Node, npm, Vite, React, strict TypeScript, Dexie and test tooling are present. T
 ## Offline limitations
 
 A successful first visit online and service-worker installation are required before offline use. Browser storage and cached app files may be evicted or cleared, so keep verified backups elsewhere. Installation and offline behavior vary by browser; private browsing and iOS storage policies may differ. The app does not synchronize devices. An update activated in one tab does not reload other tabs automatically; save and reload each one.
+
+## Anleitung
+
+Die Oberfläche ist auf Deutsch. Unter **Einstellungen → Anleitung starten** führt eine kurze Tour durch die wichtigsten Bereiche; sie kann jederzeit beendet und erneut gestartet werden. **Filter & mehr** enthält Sammlungs- und Tagfilter, Markdown-Import und Datumsauswahl. Die Tour erstellt keine Beispielnotizen. Browser-eigene Dateidialoge können eine andere Sprache verwenden.

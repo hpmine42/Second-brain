@@ -146,3 +146,7 @@ Repository tests check ordered batched metadata/body reads and missing records. 
 ## Capture recovery checkpoint
 
 Component tests cover remount recovery, successful-save cleanup, quota/write failures, read failures, invalid data and cleanup failures without duplicate creation in the same dialog. Browser tests reload the same tab, check an independently opened tab, save, and check that the temporary draft was cleared. Node 26 lint/typecheck, 110 unit/component tests, root/subpath builds, 76 desktop/mobile Chromium subpath and 38 root Chromium executions passed; npm audit reported no vulnerabilities. Real mobile lifecycle and browser crash behavior are not verified, nor is cleanup atomic with note creation. CI WebKit results are tracked separately.
+
+## German interface and tutorial checkpoint
+
+Component tests cover replay and blocked navigation when an edited note cannot be saved. Browser tests exercise the guide, manual detours, closing it on search, no automatic note creation, responsive layouts at 320, 768 and 1024 CSS pixels, and automated axe scans. Desktop/mobile Chromium tests run locally using the documented standalone binary; iPhone and iPad WebKit emulation is checked in CI. Emulation and automated accessibility scans do not replace testing on physical phones/tablets or with assistive technology. Browser-supplied file-picker labels can use the browser language.

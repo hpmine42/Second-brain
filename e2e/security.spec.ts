@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('production CSP blocks injected scripts and external connections', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByRole('button', { name: 'Create note' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notiz erstellen', exact: true })).toBeVisible();
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(policy).toContain("connect-src 'self'");
   expect(policy).toContain("script-src 'self' 'sha256-");

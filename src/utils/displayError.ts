@@ -1,0 +1,36 @@
+/** Convert known validation failures at the UI boundary; internal error messages stay stable. */
+const messages: Record<string, string> = {
+  'A tag must contain 1–40 characters and no control characters.': 'Ein Tag braucht 1–40 Zeichen ohne Steuerzeichen.',
+  'This note already has that tag.': 'Diese Notiz hat den Tag bereits.',
+  'A note can have at most 20 tags.': 'Eine Notiz kann höchstens 20 Tags haben.',
+  'Use a filename of 1–200 characters without path or control characters.': 'Der Dateiname muss 1–200 Zeichen ohne Pfad oder Steuerzeichen enthalten.',
+  'Each attachment must be 5 MB or smaller.': 'Eine Datei darf höchstens 5 MB groß sein.',
+  'A note can have at most 20 attachments.': 'Eine Notiz kann höchstens 20 Anhänge haben.',
+  'Markdown file is larger than the 2 MB limit.': 'Die Markdown-Datei überschreitet 2 MB.',
+  'The file must be valid UTF-8 text.': 'Die Datei muss gültigen UTF-8-Text enthalten.',
+  'This file contains invalid text.': 'Die Datei enthält ungültigen Text.',
+  'Unsupported frontmatter. Only a single JSON-quoted title is supported; keep your original file.': 'Nicht unterstützte Metadaten. Bewahre die Originaldatei auf.',
+  'This Markdown is too complex to import safely.': 'Diese Markdown-Datei ist zu komplex für einen sicheren Import.',
+  'HTML is not supported.': 'HTML wird nicht unterstützt.',
+  'Images and attachments are not supported.': 'Bilder und Anhänge werden nicht unterstützt.',
+  'Relative or unsafe links are not supported.': 'Relative oder unsichere Links werden nicht unterstützt.',
+  'This Markdown contains unsupported syntax.': 'Diese Markdown-Datei enthält nicht unterstützte Syntax.',
+  'The imported text is too large.': 'Der importierte Text ist zu groß.',
+  'Could not safely read this Markdown. Your original file was not changed.': 'Die Markdown-Datei konnte nicht sicher gelesen werden. Das Original ist unverändert.',
+  'This note contains unsupported content or an unsafe link. Use a JSON backup instead.': 'Diese Notiz enthält nicht unterstützten Inhalt oder einen unsicheren Link. Nutze stattdessen eine JSON-Sicherung.',
+  'Backup is too complex to import safely.': 'Die Sicherung ist zu komplex für einen sicheren Import.',
+  'Backup is larger than the 25 MB limit.': 'Die Sicherung überschreitet 25 MB.',
+  'This is not a valid JSON backup.': 'Dies ist keine gültige JSON-Sicherung.',
+  'This backup was created by a newer database version. Update the app before importing.': 'Diese Sicherung stammt aus einer neueren Version. Aktualisiere die App vor dem Import.',
+  'Backup format or contents are invalid or unsupported.': 'Format oder Inhalt der Sicherung sind ungültig oder werden nicht unterstützt.',
+  'Backup counts do not match its contents.': 'Die Anzahl der Einträge passt nicht zum Inhalt der Sicherung.',
+  'Attachments exceed the 25 MB backup limit; no backup was generated.': 'Anhänge überschreiten das Limit von 25 MB. Es wurde keine Sicherung erstellt.',
+  'This note’s attachments exceed the 25 MB backup limit; no backup was generated.': 'Die Anhänge dieser Notiz überschreiten 25 MB. Es wurde keine Sicherung erstellt.',
+  'Settings are invalid; fix them before exporting.': 'Die Einstellungen sind ungültig. Prüfe sie vor dem Export.',
+  'Attachment storage is incomplete; no backup was generated.': 'Anhangdaten fehlen. Es wurde keine Sicherung erstellt.',
+  'An attachment is missing or damaged; no backup was generated.': 'Ein Anhang fehlt oder ist beschädigt. Es wurde keine Sicherung erstellt.',
+  'This saved note or its body is unavailable; no backup was generated.': 'Die gespeicherte Notiz ist nicht verfügbar. Es wurde keine Sicherung erstellt.',
+};
+export function displayError(error: unknown, fallback: string): string {
+  return error instanceof Error ? messages[error.message] ?? fallback : fallback;
+}

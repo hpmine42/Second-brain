@@ -21,7 +21,7 @@ export class SearchIndex {
       const position = body.toLocaleLowerCase().indexOf(term);
       const start = position > 50 ? position - 50 : 0;
       const snippet = `${start ? '…' : ''}${body.slice(start, start + 150)}${body.length > start + 150 ? '…' : ''}`;
-      return [{ id: document.id, title: document.title.trim() || document.body.split('\n').find(line => line.trim())?.trim() || 'Untitled note', snippet, updatedAt: document.updatedAt }];
+      return [{ id: document.id, title: document.title.trim() || document.body.split('\n').find(line => line.trim())?.trim() || 'Unbenannte Notiz', snippet, updatedAt: document.updatedAt }];
     });
   }
 }

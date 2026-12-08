@@ -12,7 +12,7 @@ export function PwaStatus({ prepareReload, cancelReload }: { prepareReload: () =
       if (approved.current) window.location.reload();
       else setOtherTabUpdate(true);
     },
-    onRegisterError() { setError('Offline setup failed. You may need a connection to reopen the app.'); },
+    onRegisterError() { setError('Die Offline-Einrichtung ist fehlgeschlagen. Zum Öffnen wird möglicherweise eine Verbindung benötigt.'); },
   });
   async function update() {
     setError('');
@@ -22,15 +22,15 @@ export function PwaStatus({ prepareReload, cancelReload }: { prepareReload: () =
     try {
       await updateServiceWorker(true);
       window.setTimeout(() => {
-        if (approved.current && !activated.current) { approved.current = false; cancelReload(); setError('The update did not finish. Your notes remain in this browser; try again later.'); }
+        if (approved.current && !activated.current) { approved.current = false; cancelReload(); setError('Das Update wurde nicht abgeschlossen. Deine Notizen bleiben im Browser. Versuche es später erneut.'); }
       }, 10000);
     }
-    catch { approved.current = false; cancelReload(); setError('The update could not be applied. Your notes remain in this browser; try again later.'); }
+    catch { approved.current = false; cancelReload(); setError('Das Update konnte nicht angewendet werden. Deine Notizen bleiben im Browser. Versuche es später erneut.'); }
   }
   if (!offlineReady && !needRefresh && !otherTabUpdate && !error) return null;
-  return <aside className="pwa-notice" aria-label="Offline and updates" role="status">
-    <span>{error || (needRefresh || otherTabUpdate ? 'An update is ready.' : 'Ready to open offline on this device.')}</span>
-    {(needRefresh || otherTabUpdate) && <button className="text-button" onClick={() => void update()}>Save and reload</button>}
-    <button className="text-button" onClick={() => { setOfflineReady(false); setNeedRefresh(false); setOtherTabUpdate(false); setError(''); }}>Dismiss</button>
+  return <aside className="pwa-notice" aria-label="Offline und Updates" role="status">
+    <span>{error || (needRefresh || otherTabUpdate ? 'Ein Update ist verfügbar.' : 'Auf diesem Gerät offline verfügbar.')}</span>
+    {(needRefresh || otherTabUpdate) && <button className="text-button" onClick={() => void update()}>Speichern und neu laden</button>}
+    <button className="text-button" onClick={() => { setOfflineReady(false); setNeedRefresh(false); setOtherTabUpdate(false); setError(''); }}>Schließen</button>
   </aside>;
 }

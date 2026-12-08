@@ -1,3 +1,4 @@
+import { displayError } from '../../utils/displayError';
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { notes } from '../../database';
@@ -23,12 +24,12 @@ export function MarkdownImport({ prepare, onCreated }: { prepare: () => Promise<
   async function read(file: File | undefined) {
     setPreview(null); setError('');
     if (!file) return;
-    if (file.size > maxFileSize) { setError('Markdown file is larger than the 2 MB limit.'); return; }
+    if (file.size > maxFileSize) { setError('Die Markdown-Datei überschreitet 2 MB.'); return; }
     setBusy(true);
     try {
       const { parseMarkdown } = await import('./importMarkdown');
       setPreview(parseMarkdown(new Uint8Array(await file.arrayBuffer()), file.name));
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not read this file.'); }
+    } catch (failure) { setError(displayError(failure, 'Die Datei konnte nicht gelesen werden.')); }
     finally { setBusy(false); }
   }
   async function save() {
@@ -37,18 +38,18 @@ export function MarkdownImport({ prepare, onCreated }: { prepare: () => Promise<
     try {
       const note = await notes.createFromDraft(preview.title, preview.content, preview.plainText);
       setOpen(false); reset(); onCreated(note.id);
-    } catch { setError('Could not create the note. Your preview and original file remain unchanged; check browser storage and retry.'); }
+    } catch { setError('Die Notiz konnte nicht erstellt werden. Vorschau und Original bleiben unverändert. Prüfe den Speicher und versuche es erneut.'); }
     finally { setBusy(false); }
   }
   return <Dialog.Root open={open} onOpenChange={next => void changeOpen(next)}>
-    <Dialog.Trigger asChild><button type="button" className="filter-toggle">Import Markdown</button></Dialog.Trigger>
+    <Dialog.Trigger asChild><button type="button" className="filter-toggle">Markdown importieren</button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className="dialog-overlay"/><Dialog.Content className="dialog-content markdown-import-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }}>
-      <Dialog.Title className="dialog-title">Import Markdown</Dialog.Title><Dialog.Description className="dialog-description">Create a new note from a UTF-8 Markdown file up to 2 MB. Existing notes and your original file are never overwritten.</Dialog.Description>
-      <p>Formatting may change. Images, HTML, relative or unsafe links and most frontmatter are not supported. Keep the original file; Markdown is not a complete backup.</p>
-      <label htmlFor="markdown-file">Choose a file</label><input ref={input} id="markdown-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" disabled={busy} onChange={event => void read(event.currentTarget.files?.[0])}/>
-      {preview && <div className="markdown-import-preview"><strong>Preview: {preview.title || 'Untitled note'}</strong><p>{preview.plainText.slice(0, 4000) || 'Empty note'}</p>{preview.plainText.length > 4000 && <small>Preview truncated; the full converted text will be imported.</small>}</div>}
+      <Dialog.Title className="dialog-title">Markdown importieren</Dialog.Title><Dialog.Description className="dialog-description">Erstelle eine Notiz aus einer UTF-8-Markdown-Datei bis 2 MB. Bestehende Notizen und die Datei bleiben unverändert.</Dialog.Description>
+      <p>Formatierung kann sich ändern. Bilder, HTML und unsichere oder relative Links werden nicht unterstützt. Markdown ist keine vollständige Sicherung.</p>
+      <label htmlFor="markdown-file">Datei auswählen</label><input ref={input} id="markdown-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" disabled={busy} onChange={event => void read(event.currentTarget.files?.[0])}/>
+      {preview && <div className="markdown-import-preview"><strong>Vorschau: {preview.title || 'Unbenannte Notiz'}</strong><p>{preview.plainText.slice(0, 4000) || 'Leere Notiz'}</p>{preview.plainText.length > 4000 && <small>Vorschau gekürzt; der gesamte Text wird importiert.</small>}</div>}
       {error && <p className="dialog-error" role="alert">{error}</p>}
-      <div className="dialog-actions"><Dialog.Close asChild><button type="button" className="button secondary" disabled={busy}>Cancel</button></Dialog.Close><button type="button" className="button" disabled={busy || !preview} onClick={() => void save()}>{busy ? 'Working…' : 'Import as new note'}</button></div>
+      <div className="dialog-actions"><Dialog.Close asChild><button type="button" className="button secondary" disabled={busy}>Abbrechen</button></Dialog.Close><button type="button" className="button" disabled={busy || !preview} onClick={() => void save()}>{busy ? 'Verarbeitung…' : 'Als neue Notiz importieren'}</button></div>
     </Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
 }

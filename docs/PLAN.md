@@ -149,3 +149,7 @@ Search reads note metadata and bodies in small transactional batches and sends b
 ## Capture recovery checkpoint
 
 An unsaved quick capture is best-effort saved to per-tab session storage and can be recovered after reload. Unreadable stored data requires explicit discard, failures are surfaced, and clearing a draft after a successful note save can be retried without creating another note in the same dialog. Session storage is unencrypted, is not included in backups and can be cleared or lost when the tab/browser closes; a new tab opened with an opener may inherit a copy. IndexedDB note creation and session storage cleanup are not atomic: a crash or cleanup failure after save can leave a stale draft, and saving it again can create a duplicate. Check for the note before resaving. Physical-device lifecycle behavior remains unverified. This does not complete M7 or provide durable recovery.
+
+## German interface and guided tour checkpoint
+
+The interface now uses German, with a replayable, non-destructive nine-step guide launched from Settings. It navigates to the relevant views using the existing editor flush guard, can return to a step after manual navigation, and can be closed or restarted. Less frequent list actions are grouped under “Filter & mehr”; active filters remain indicated. German dates, labels, status and validation messages are presented without changing stored note data or backup formats. The tour is not a substitute for product completion, physical-device or assistive-technology testing; earlier storage and backup limitations still apply.

@@ -1,3 +1,4 @@
+import { displayError } from '../../utils/displayError';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
@@ -46,13 +47,13 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
   const editor = useEditor({
     extensions: [StarterKit.configure({ link: { isAllowedUri: isSafeUrl, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { renderWrapper: true } })],
     content: record.body.content as JSONContent,
-    editorProps: { attributes: { 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } },
+    editorProps: { attributes: { 'aria-label': 'Notiztext', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } },
     onTransaction: () => setToolbarVersion(version => version + 1),
     onUpdate: ({ editor: current }) => controller.change({ title: titleRef.current, content: current.getJSON(), plainText: current.getText({ blockSeparator: '\n' }) }),
   });
   useImperativeHandle(ref, () => ({ flush: () => controller.flush() }), [controller]);
   useEffect(() => {
-    editor?.setOptions({ editorProps: { attributes: { 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } } });
+    editor?.setOptions({ editorProps: { attributes: { 'aria-label': 'Notiztext', role: 'textbox', 'aria-multiline': 'true', class: 'note-prose', spellcheck: String(spellcheck) } } });
   }, [editor, spellcheck]);
   useEffect(() => {
     const subscription = liveQuery(() => notes.get(record.note.id)).subscribe({ next: fresh => {
@@ -68,7 +69,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
         titleRef.current = fresh.note.title; setTitle(fresh.note.title);
         editor?.commands.setContent(fresh.body.content as JSONContent, { emitUpdate: false });
       }
-    }, error: () => { setActionError('Could not refresh this note from local storage.'); } });
+    }, error: () => { setActionError('Die Notiz konnte nicht aktualisiert werden.'); } });
     return () => subscription.unsubscribe();
   }, [record.note.id, controller, editor]);
   useEffect(() => {
@@ -91,8 +92,8 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
       anchor.href = url; anchor.download = `note-${record.note.id}.md`;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setExportStatus('Markdown download started. Verify the file was saved.');
-    } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not export this note as Markdown.'); }
+      setExportStatus('Markdown-Download gestartet. Prüfe die Datei.');
+    } catch (error) { setActionError(displayError(error, 'Die Notiz konnte nicht als Markdown exportiert werden.')); }
     finally { setExporting(false); }
   }
   async function downloadNoteBackup() {
@@ -106,8 +107,8 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
           const anchor = document.createElement('a'); anchor.href = url; anchor.download = `second-brain-note-${record.note.id}.json`;
           document.body.appendChild(anchor); anchor.click(); anchor.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-          setExportStatus('Single-note backup download started. Verify the file was saved.');
-        } catch (error) { setActionError(error instanceof Error ? error.message : 'Could not prepare this note backup.'); }
+          setExportStatus('Download der Notizsicherung gestartet. Prüfe die Datei.');
+        } catch (error) { setActionError(displayError(error, 'Die Notizsicherung konnte nicht erstellt werden.')); }
       });
     } finally { setBackingUp(false); }
   }
@@ -116,7 +117,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     try {
       await runGuarded(async () => {
         try { await notes.toggleFavorite(record.note.id); }
-        catch { setActionError('Could not update this favorite. The note may have been moved to trash in another window.'); }
+        catch { setActionError('Der Favorit konnte nicht geändert werden. Die Notiz ist möglicherweise im Papierkorb.'); }
       }, true);
     } finally { setFavoriteBusy(false); }
   }
@@ -125,7 +126,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     try {
       await runGuarded(async () => {
         try { await notes.togglePinned(record.note.id); }
-        catch { setActionError('Could not update this pin. The note may have been moved to trash in another window.'); }
+        catch { setActionError('Die Markierung konnte nicht geändert werden. Die Notiz ist möglicherweise im Papierkorb.'); }
       }, true);
     } finally { setPinBusy(false); }
   }
@@ -134,7 +135,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     try {
       await runGuarded(async () => {
         try { await notes.setInbox(record.note.id, !inbox); }
-        catch { setActionError('Could not change inbox status. The note may have been moved to trash in another window.'); }
+        catch { setActionError('Der Eingangsstatus konnte nicht geändert werden. Die Notiz ist möglicherweise im Papierkorb.'); }
       }, true);
     } finally { setInboxBusy(false); }
   }
@@ -142,7 +143,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     setActionError('');
     await runGuarded(async () => {
       try { await notes.trash(record.note.id, controller.currentRevision); onTrashed(); }
-      catch { setActionError('Could not move this note to trash. It may have changed in another window.'); }
+      catch { setActionError('Die Notiz konnte nicht gelöscht werden. Sie wurde möglicherweise anderswo geändert.'); }
     });
   }
   async function prepareHistory(): Promise<number | null> {
@@ -152,20 +153,20 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     return revision;
   }
   async function restoreVersion(versionId: string, expectedRev: number) {
-    if (!await controller.flush()) throw new Error('Your draft could not be saved. Close history and resolve the save error before restoring.');
-    if (controller.currentRevision !== expectedRev) throw new Error('This note changed in another window. Close history and review the latest note before trying again.');
+    if (!await controller.flush()) throw new Error('Der Entwurf konnte nicht gespeichert werden. Schließe den Verlauf und behebe den Speicherfehler.');
+    if (controller.currentRevision !== expectedRev) throw new Error('Die Notiz wurde in einem anderen Fenster geändert. Schließe den Verlauf und prüfe die aktuelle Notiz.');
     let fresh: { note: Note; body: NoteBody };
     try { fresh = await notes.restoreVersion(record.note.id, versionId, expectedRev); }
     catch (error) {
-      if (error instanceof RevisionConflict) throw new Error('This note changed in another window. Close history and review the latest note before trying again.', { cause: error });
-      throw new Error('Could not restore this version. The current note was not replaced.', { cause: error });
+      if (error instanceof RevisionConflict) throw new Error('Die Notiz wurde in einem anderen Fenster geändert. Schließe den Verlauf und prüfe die aktuelle Notiz.', { cause: error });
+      throw new Error('Die Version konnte nicht wiederhergestellt werden. Die aktuelle Notiz bleibt unverändert.', { cause: error });
     }
     if (fresh.note.rev > controller.currentRevision) {
       if (controller.acceptRemote(fresh.note.rev, { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText })) {
         titleRef.current = fresh.note.title; setTitle(fresh.note.title);
         editor?.commands.setContent(fresh.body.content as JSONContent, { emitUpdate: false });
       } else {
-        setActionError('The version was restored, but this window has a newer unsaved draft. Keep a copy if a save conflict appears.');
+        setActionError('Die Version wurde wiederhergestellt, aber dieses Fenster enthält einen neueren Entwurf. Sichere bei einem Konflikt eine Kopie.');
       }
     }
   }
@@ -173,34 +174,34 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     setActionError('');
     await runGuarded(async () => {
       try { const draft = controller.currentDraft; const copy = await notes.createFromDraft(draft.title, draft.content, draft.plainText); onCopy(copy.id); }
-      catch { setActionError('Could not save a copy. Your draft is still in this window; copy the text below.'); }
+      catch { setActionError('Die Kopie konnte nicht gespeichert werden. Kopiere den Entwurfstext unten.'); }
     }, true);
   }
   const buttons = editor ? [
-    { label: 'Bold', icon: Bold, action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },
-    { label: 'Italic', icon: Italic, action: () => editor.chain().focus().toggleItalic().run(), active: editor.isActive('italic') },
-    { label: 'Heading', icon: Heading2, action: () => editor.chain().focus().toggleHeading({ level: 2 }).run(), active: editor.isActive('heading', { level: 2 }) },
-    { label: 'Bullet list', icon: List, action: () => editor.chain().focus().toggleBulletList().run(), active: editor.isActive('bulletList') },
-    { label: 'Numbered list', icon: ListOrdered, action: () => editor.chain().focus().toggleOrderedList().run(), active: editor.isActive('orderedList') },
-    { label: 'Quote', icon: Quote, action: () => editor.chain().focus().toggleBlockquote().run(), active: editor.isActive('blockquote') },
-    { label: 'Checklist', icon: ListChecks, action: () => editor.chain().focus().toggleTaskList().run(), active: editor.isActive('taskList') },
-    { label: 'Code block', icon: Code2, action: () => editor.chain().focus().toggleCodeBlock().run(), active: editor.isActive('codeBlock') },
-    { label: 'Insert table', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), active: false },
-    { label: 'Undo', icon: Undo2, action: () => editor.chain().focus().undo().run(), active: false },
-    { label: 'Redo', icon: Redo2, action: () => editor.chain().focus().redo().run(), active: false },
+    { label: 'Fett', icon: Bold, action: () => editor.chain().focus().toggleBold().run(), active: editor.isActive('bold') },
+    { label: 'Kursiv', icon: Italic, action: () => editor.chain().focus().toggleItalic().run(), active: editor.isActive('italic') },
+    { label: 'Überschrift', icon: Heading2, action: () => editor.chain().focus().toggleHeading({ level: 2 }).run(), active: editor.isActive('heading', { level: 2 }) },
+    { label: 'Aufzählung', icon: List, action: () => editor.chain().focus().toggleBulletList().run(), active: editor.isActive('bulletList') },
+    { label: 'Nummerierte Liste', icon: ListOrdered, action: () => editor.chain().focus().toggleOrderedList().run(), active: editor.isActive('orderedList') },
+    { label: 'Zitat', icon: Quote, action: () => editor.chain().focus().toggleBlockquote().run(), active: editor.isActive('blockquote') },
+    { label: 'Checkliste', icon: ListChecks, action: () => editor.chain().focus().toggleTaskList().run(), active: editor.isActive('taskList') },
+    { label: 'Codeblock', icon: Code2, action: () => editor.chain().focus().toggleCodeBlock().run(), active: editor.isActive('codeBlock') },
+    { label: 'Tabelle einfügen', icon: Table2, action: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), active: false },
+    { label: 'Rückgängig', icon: Undo2, action: () => editor.chain().focus().undo().run(), active: false },
+    { label: 'Wiederholen', icon: Redo2, action: () => editor.chain().focus().redo().run(), active: false },
   ] : [];
-  return <section className="editor-panel" aria-label="Note editor">
-    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Back to notes" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Note save status">{saveState === 'saved' ? 'Saved locally' : saveState === 'failed' ? 'Save failed' : 'Saving…'}</div><button type="button" className="icon-button favorite-action" aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={favorite} title={favorite ? 'Remove from favorites' : 'Add to favorites'} disabled={favoriteBusy} onClick={() => void toggleFavorite()}><Star size={18} fill={favorite ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={pinned ? 'Unpin note' : 'Pin note'} aria-pressed={pinned} title={pinned ? 'Unpin note' : 'Pin note'} disabled={pinBusy} onClick={() => void togglePin()}><Pin size={18} fill={pinned ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={inbox ? 'Mark as processed' : 'Move to inbox'} aria-pressed={inbox} title={inbox ? 'Mark as processed' : 'Move to inbox'} disabled={inboxBusy} onClick={() => void changeInbox()}><Inbox size={18}/></button><VersionHistory noteId={record.note.id} onPrepare={prepareHistory} onRestore={restoreVersion}/><button type="button" className="icon-button danger-action" aria-label="Move note to trash" onClick={() => void trash()}><Trash2 size={18}/></button></div>
-    {saveState === 'failed' && <div className="error-banner" role="alert"><strong>{failure instanceof RevisionConflict ? 'This note changed in another window.' : 'Your changes could not be saved.'}</strong><p>Your draft is still in this window. {failure instanceof RevisionConflict ? 'Keep it as a new note to avoid overwriting the other version.' : 'Check browser storage and try again, or copy the text below before leaving.'}</p><div className="error-actions">{!(failure instanceof RevisionConflict) && <button className="button secondary" onClick={() => void controller.retry()}>Retry save</button>}<button className="button secondary" onClick={() => void keepCopy()}>Save draft as a new note</button></div><label>Draft text<textarea readOnly value={`${controller.currentDraft.title}\n\n${controller.currentDraft.plainText}`} /></label></div>}
+  return <section className="editor-panel" aria-label="Notizeditor">
+    <div className="editor-top"><button type="button" className="icon-button mobile-back" aria-label="Zurück zu Notizen" onClick={onClose}><ArrowLeft size={19}/></button><div className="save-status" role="status" aria-label="Speicherstatus">{saveState === 'saved' ? 'Lokal gespeichert' : saveState === 'failed' ? 'Speichern fehlgeschlagen' : 'Speichern…'}</div><button type="button" className="icon-button favorite-action" aria-label={favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'} aria-pressed={favorite} title={favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'} disabled={favoriteBusy} onClick={() => void toggleFavorite()}><Star size={18} fill={favorite ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={pinned ? 'Notiz lösen' : 'Notiz anpinnen'} aria-pressed={pinned} title={pinned ? 'Notiz lösen' : 'Notiz anpinnen'} disabled={pinBusy} onClick={() => void togglePin()}><Pin size={18} fill={pinned ? 'currentColor' : 'none'}/></button><button type="button" className="icon-button favorite-action" aria-label={inbox ? 'Als bearbeitet markieren' : 'In den Eingang verschieben'} aria-pressed={inbox} title={inbox ? 'Als bearbeitet markieren' : 'In den Eingang verschieben'} disabled={inboxBusy} onClick={() => void changeInbox()}><Inbox size={18}/></button><VersionHistory noteId={record.note.id} onPrepare={prepareHistory} onRestore={restoreVersion}/><button type="button" className="icon-button danger-action" aria-label="Notiz in den Papierkorb" onClick={() => void trash()}><Trash2 size={18}/></button></div>
+    {saveState === 'failed' && <div className="error-banner" role="alert"><strong>{failure instanceof RevisionConflict ? 'Diese Notiz wurde in einem anderen Fenster geändert.' : 'Deine Änderungen konnten nicht gespeichert werden.'}</strong><p>Dein Entwurf ist noch in diesem Fenster. {failure instanceof RevisionConflict ? 'Speichere ihn als neue Notiz, um die andere Version nicht zu überschreiben.' : 'Prüfe den Speicher und versuche es erneut oder kopiere den Text unten.'}</p><div className="error-actions">{!(failure instanceof RevisionConflict) && <button className="button secondary" onClick={() => void controller.retry()}>Erneut speichern</button>}<button className="button secondary" onClick={() => void keepCopy()}>Entwurf als neue Notiz speichern</button></div><label>Entwurfstext<textarea readOnly value={`${controller.currentDraft.title}\n\n${controller.currentDraft.plainText}`} /></label></div>}
     {actionError && <div className="error-banner" role="alert">{actionError}</div>}
-    <div className="editor-body"><input className="title-input" aria-label="Note title" placeholder="Untitled note" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
+    <div className="editor-body"><input className="title-input" aria-label="Notiztitel" placeholder="Unbenannte Notiz" value={title} onChange={event => { const next = event.target.value; titleRef.current = next; setTitle(next); controller.change({ ...controller.currentDraft, title: next }); }} onBlur={() => void controller.flush()} />
       <CollectionEditor noteId={record.note.id} collection={collection} runGuarded={runGuarded}/>
       <TagEditor noteId={record.note.id} tags={tags} runGuarded={runGuarded}/>
-      <div className="format-toolbar" role="toolbar" aria-label="Text formatting">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
-      <div className="markdown-export"><button type="button" className="text-button" disabled={exporting} onClick={() => void downloadMarkdown()}>{exporting ? 'Preparing Markdown…' : 'Export Markdown'}</button><span>For sharing; formatting may change. Use JSON backups for recovery.</span>{exportStatus && <span role="status">{exportStatus}</span>}</div>
-      <div className="markdown-export"><button type="button" className="text-button" disabled={backingUp} onClick={() => void downloadNoteBackup()}>{backingUp ? 'Preparing note backup…' : 'Back up this note'}</button><span>Includes saved content, history and attachments, up to 25 MB. Other notes are not included; links between separately imported copies may not reconnect. Verify the file; it is not encrypted.</span></div>
-      {editor?.isActive('table') && <div className="table-toolbar" role="toolbar" aria-label="Table actions">
-        <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Toggle header</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</button>
+      <div className="format-toolbar" role="toolbar" aria-label="Textformatierung">{buttons.map(({label, icon: Icon, action, active}) => <button type="button" title={label} aria-label={label} aria-pressed={active} className="tool-button" key={label} onMouseDown={event => event.preventDefault()} onClick={action}><Icon size={17}/></button>)}</div>
+      <div className="markdown-export"><button type="button" className="text-button" disabled={exporting} onClick={() => void downloadMarkdown()}>{exporting ? 'Markdown wird vorbereitet…' : 'Markdown exportieren'}</button><span>Zum Teilen; die Formatierung kann sich ändern. Nutze JSON-Sicherungen zur Wiederherstellung.</span>{exportStatus && <span role="status">{exportStatus}</span>}</div>
+      <div className="markdown-export"><button type="button" className="text-button" disabled={backingUp} onClick={() => void downloadNoteBackup()}>{backingUp ? 'Sicherung wird vorbereitet…' : 'Diese Notiz sichern'}</button><span>Enthält Inhalt, Verlauf und Anhänge bis 25 MB. Andere Notizen fehlen; Links können beim Import verloren gehen. Prüfe die unverschlüsselte Datei.</span></div>
+      {editor?.isActive('table') && <div className="table-toolbar" role="toolbar" aria-label="Tabellenaktionen">
+        <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Zeile hinzufügen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Zeile löschen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Spalte hinzufügen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Spalte löschen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Kopfzeile umschalten</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Tabelle löschen</button>
       </div>}
       <div onBlur={() => void controller.flush()}><EditorContent editor={editor}/></div>
       <Attachments noteId={record.note.id} runGuarded={runGuarded}/>

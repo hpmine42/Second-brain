@@ -4,7 +4,7 @@ import { notes } from '../../database';
 import type { Note } from '../../database/schema';
 import { relatedNotes } from './relatedNotes';
 
-function label(note: Note) { return note.title.trim() || note.excerpt.trim().split('\n')[0] || 'Untitled note'; }
+function label(note: Note) { return note.title.trim() || note.excerpt.trim().split('\n')[0] || 'Unbenannte Notiz'; }
 interface Props { noteId: string; onOpen: (id: string) => void; runGuarded: (action: () => Promise<void> | void, skipFlush?: boolean) => Promise<boolean>; }
 export function LinkedNotes({ noteId, onOpen, runGuarded }: Props) {
   const all = useLiveQuery(() => notes.list(), []);
@@ -21,22 +21,22 @@ export function LinkedNotes({ noteId, onOpen, runGuarded }: Props) {
     setBusy(true); setError('');
     try { await runGuarded(async () => {
       try { await notes.addLink(noteId, selected); setSelected(''); }
-      catch { setError('Could not add this link. It may already exist or the target may no longer be active.'); }
+      catch { setError('Die Verbindung konnte nicht hinzugefügt werden. Sie besteht vielleicht schon oder das Ziel ist nicht mehr verfügbar.'); }
     }, true); } finally { setBusy(false); }
   }
   async function remove(id: string) {
     setBusy(true); setError('');
     try { await runGuarded(async () => {
       try { await notes.removeLink(noteId, id); }
-      catch { setError('Could not remove this link. Check browser storage and try again.'); }
+      catch { setError('Die Verbindung konnte nicht entfernt werden. Prüfe den Speicher und versuche es erneut.'); }
     }, true); } finally { setBusy(false); }
   }
-  return <section className="linked-notes" aria-label="Linked notes"><h2>Linked notes</h2><p>Links are stored separately from the note text.</p>
-    {all === undefined ? <p>Loading links…</p> : <>
-      <label htmlFor="note-link-target">Link to a note</label><div className="linked-notes-add"><select id="note-link-target" value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">Choose a note</option>{available.map(note => <option value={note.id} key={note.id}>{label(note)}</option>)}</select><button type="button" className="button secondary" disabled={busy || !selected} onClick={() => void add()}>Add link</button></div>
-      <h3>Links from this note</h3>{outgoing.length === 0 ? <p>No links yet.</p> : <ul>{outgoing.map(id => { const target = all.find(note => note.id === id); return <li key={id}>{target ? <button type="button" className="text-button" onClick={() => onOpen(id)}>{label(target)}</button> : <span>Unavailable note</span>}<button type="button" className="text-button" disabled={busy} aria-label={`Remove link to ${target ? label(target) : 'unavailable note ' + id}`} onClick={() => void remove(id)}>Remove</button></li>; })}</ul>}
-      <h3>Linked from</h3>{backlinks.length === 0 ? <p>No backlinks yet.</p> : <ul>{backlinks.map(note => <li key={note.id}><button type="button" className="text-button" onClick={() => onOpen(note.id)}>{label(note)}</button></li>)}</ul>}
-      <h3>Related notes</h3><p>Based on shared tags or collection, excluding already linked notes. Suggestions are not links.</p>{related.length === 0 ? <p>No related notes yet.</p> : <ul>{related.map(({ note, sharedTags, sharedCollection }) => <li key={note.id}><button type="button" className="text-button" onClick={() => onOpen(note.id)}>{label(note)}</button><span>{[sharedTags.length ? `Tags: ${sharedTags.join(', ')}` : '', sharedCollection ? `Collection: ${sharedCollection}` : ''].filter(Boolean).join(' · ')}</span></li>)}</ul>}
+  return <section className="linked-notes" aria-label="Verknüpfte Notizen"><h2>Verknüpfte Notizen</h2><p>Verbindungen werden getrennt vom Notiztext gespeichert.</p>
+    {all === undefined ? <p>Verbindungen werden geladen…</p> : <>
+      <label htmlFor="note-link-target">Notiz verknüpfen</label><div className="linked-notes-add"><select id="note-link-target" value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">Notiz auswählen</option>{available.map(note => <option value={note.id} key={note.id}>{label(note)}</option>)}</select><button type="button" className="button secondary" disabled={busy || !selected} onClick={() => void add()}>Verbindung hinzufügen</button></div>
+      <h3>Verbindungen dieser Notiz</h3>{outgoing.length === 0 ? <p>Noch keine Verbindungen.</p> : <ul>{outgoing.map(id => { const target = all.find(note => note.id === id); return <li key={id}>{target ? <button type="button" className="text-button" onClick={() => onOpen(id)}>{label(target)}</button> : <span>Nicht verfügbare Notiz</span>}<button type="button" className="text-button" disabled={busy} aria-label={`Verbindung zu ${target ? label(target) : 'nicht verfügbarer Notiz ' + id} entfernen`} onClick={() => void remove(id)}>Entfernen</button></li>; })}</ul>}
+      <h3>Verknüpft von</h3>{backlinks.length === 0 ? <p>Noch keine Rückverweise.</p> : <ul>{backlinks.map(note => <li key={note.id}><button type="button" className="text-button" onClick={() => onOpen(note.id)}>{label(note)}</button></li>)}</ul>}
+      <h3>Ähnliche Notizen</h3><p>Vorschläge anhand gemeinsamer Tags oder Sammlungen. Sie sind nicht automatisch verknüpft.</p>{related.length === 0 ? <p>Noch keine ähnlichen Notizen.</p> : <ul>{related.map(({ note, sharedTags, sharedCollection }) => <li key={note.id}><button type="button" className="text-button" onClick={() => onOpen(note.id)}>{label(note)}</button><span>{[sharedTags.length ? `Tags: ${sharedTags.join(', ')}` : '', sharedCollection ? `Sammlung: ${sharedCollection}` : ''].filter(Boolean).join(' · ')}</span></li>)}</ul>}
     </>}{error && <p role="alert" className="dialog-error">{error}</p>}
   </section>;
 }
