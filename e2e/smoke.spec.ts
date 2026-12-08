@@ -751,3 +751,30 @@ test('bulk tag rename confirms, merges duplicates and updates another tab', asyn
   await expect(tags.getByRole('button', { name: 'Remove tag New tag' })).toHaveCount(1);
   await other.close();
 });
+
+test('renames a collection after confirmation and follows the change in another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Collection rename note');
+  const collection = page.getByRole('region', { name: 'Note collection' });
+  await collection.getByLabel('New collection name').fill('Before');
+  await collection.getByRole('button', { name: 'Set collection' }).click();
+  await expect(collection.getByRole('strong')).toHaveText('Before');
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).click();
+  const manager = other.getByRole('region', { name: 'Manage collections' });
+  await manager.getByLabel('Collection to rename').selectOption({ label: 'Before (1 note)' });
+  await manager.getByLabel('New collection name').fill('After');
+  await manager.getByRole('button', { name: 'Rename collection…' }).click();
+  const dialog = other.getByRole('dialog', { name: 'Rename this collection?' });
+  await expect(dialog).toContainText('“Before” to “After”');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(collection.getByRole('strong')).toHaveText('Before');
+  await manager.getByRole('button', { name: 'Rename collection…' }).click();
+  await dialog.getByRole('button', { name: 'Rename collection', exact: true }).click();
+  await expect(manager.getByRole('status')).toContainText('Renamed the collection on 1 note.');
+  await expect(collection.getByRole('strong')).toHaveText('After');
+  await other.close();
+});

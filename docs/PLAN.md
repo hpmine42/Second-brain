@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, basic attachments, limited Markdown and trash.
-- [ ] M5 — **partial:** favorites, pins, per-note tags and basic single-label collections with filters; collection management and broader bulk organization remain.
+- [ ] M5 — **partial:** favorites, pins, per-note tags and basic single-label collections with filters; broader bulk organization and collection hierarchy remain.
 - [ ] M6 — **partial:** explicit note-to-note links, backlinks and a bounded graph; inline links, richer related notes and graph refinement remain.
 - [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -125,3 +125,7 @@ The Linked notes panel shows up to five active notes sharing tags or a collectio
 ## Global tag rename checkpoint
 
 Settings can rename a tag across active and trashed notes after a confirmation showing the names and affected note count. The action snapshots the affected note IDs, checks them again in the write transaction, merges duplicate destination labels and preserves concurrent content revisions; failures roll back all notes. If membership changed, cancel and reopen the dialog to review the new selection. Tag metadata is not stored in content history, so verify a backup before bulk changes. Bulk deletion, independent tag entities and global collection management are not implemented; M5 remains incomplete.
+
+## Global collection rename checkpoint
+
+Settings can rename collection labels across active notes and trash after confirmation, including combining groups by naming an existing collection. The dialog captures the exact affected note IDs; an IndexedDB transaction checks that membership has not changed and atomically updates labels while preserving concurrent content saves. A mismatch or write failure leaves all labels unchanged; cancel and reopen to review the current membership. Collection metadata is not included in content history, so verify a backup before bulk operations. Collections are still per-note labels, not hierarchical entities, and cannot be empty; broader bulk organization remains. M5 is incomplete.

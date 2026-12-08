@@ -3,6 +3,7 @@ const BackupPanel = lazy(() => import('../backup/BackupPanel').then(module => ({
 import { preferences } from '../../database';
 import { applyTheme, themes, type Theme } from '../appearance/theme';
 import { requestPersistence, storageDetails, type StorageDetails } from '../appearance/storage';
+import { CollectionManager } from '../collections/CollectionManager';
 import { TagManager } from '../tags/TagManager';
 import type { Settings } from '../../database/preferences';
 interface Props { theme: Theme; onTheme: (theme: Theme) => void; settings: Settings; install: { available: boolean; install: () => Promise<void> }; isIOS: boolean; }
@@ -25,6 +26,7 @@ export function SettingsPage({ theme, onTheme, settings, install, isIOS }: Props
     <div className="settings-group"><h2>Editor</h2><div className="setting-row"><span><label htmlFor="spellcheck-setting"><strong>Spellcheck</strong></label><small>Use your browser’s spelling suggestions.</small></span><input id="spellcheck-setting" type="checkbox" checked={settings.spellcheck} onChange={event => void changeSpellcheck(event.target.checked)}/></div></div>
     {(install.available || isIOS) && <div className="settings-group"><h2>Install</h2>{install.available ? <><p>Install Second Brain for easier access from this device.</p><button className="button secondary" onClick={() => void install.install().catch(() => setError('Installation could not be started.'))}>Install app</button></> : <p>In Safari, use Share, then Add to Home Screen. Availability and wording vary by iOS version.</p>}</div>}
     <TagManager/>
+    <CollectionManager/>
     <Suspense fallback={<p>Opening backup tools…</p>}><BackupPanel theme={theme}/></Suspense>
     <div className="settings-group"><h2>Storage &amp; privacy</h2><p>Your notes stay in this browser. They do not sync and are not encrypted at rest. Browser storage can be cleared or evicted; regularly export backups and verify the downloaded files. This is an early build; do not rely on it for irreplaceable information.</p><p>Used: {storage ? format(storage.usage) : 'Checking…'} · Quota: {storage ? format(storage.quota) : 'Checking…'}</p><p>Persistent storage: {storage?.persistent === true ? 'Granted' : storage?.persistent === false ? 'Not granted' : 'Unavailable or checking'}</p>{storage?.persistent === false && <button className="button secondary" onClick={() => void persist()}>Request persistent storage</button>}<p>On iPhone and iPad, installing a finished app to the Home Screen can help, but no browser storage is a substitute for a backup.</p></div>
   </section>;

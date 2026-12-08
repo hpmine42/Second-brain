@@ -445,4 +445,24 @@ describe('workspace', () => {
     } finally { failure.mockRestore(); }
   });
 
+  it('keeps collections unchanged and the confirmation open if rename fails', async () => {
+    const note = await notes.create('Safe collection');
+    await notes.setCollection(note.id, 'Before');
+    const failure = vi.spyOn(notes, 'renameCollection').mockRejectedValueOnce(new Error('storage failed'));
+    try {
+      render(<App />);
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Settings' }));
+      const manager = await screen.findByRole('region', { name: 'Manage collections' });
+      const select = await within(manager).findByLabelText('Collection to rename');
+      fireEvent.change(select, { target: { value: 'before' } });
+      fireEvent.change(within(manager).getByLabelText('New collection name'), { target: { value: 'After' } });
+      fireEvent.click(within(manager).getByRole('button', { name: 'Rename collection…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Rename this collection?' });
+      expect(dialog.textContent).toContain('“Before” to “After”');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Rename collection' }));
+      expect(await within(dialog).findByRole('alert')).toBeDefined();
+      expect((await notes.get(note.id))?.note.collection).toBe('Before');
+    } finally { failure.mockRestore(); }
+  });
+
 });

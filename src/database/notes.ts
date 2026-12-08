@@ -139,6 +139,32 @@ export class NotesRepository {
     });
   }
 
+  /** Collection labels are per-note metadata; include trash in management previews. */
+  async collectionCounts(): Promise<{ key: string; label: string; noteIds: string[] }[]> {
+    const counts = new Map<string, { key: string; label: string; noteIds: string[] }>();
+    for (const note of await this.db.notes.toArray()) {
+      if (!note.collection) continue;
+      const key = tagKey(note.collection);
+      const found = counts.get(key);
+      if (found) found.noteIds.push(note.id); else counts.set(key, { key, label: note.collection, noteIds: [note.id] });
+    }
+    return [...counts.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  /** Verify the confirmed membership and rename all collection labels atomically. */
+  async renameCollection(from: string, to: string, expectedIds: string[]): Promise<number> {
+    const oldKey = tagKey(normalizeTag(from));
+    const replacement = normalizeTag(to);
+    return this.db.transaction('rw', this.db.notes, async () => {
+      const affected = (await this.db.notes.toArray()).filter(note => note.collection && tagKey(note.collection) === oldKey);
+      const actual = affected.map(note => note.id).sort();
+      const expected = [...expectedIds].sort();
+      if (!actual.length || actual.length !== expected.length || actual.some((id, index) => id !== expected[index])) throw new Error('The collection membership changed; review and try again.');
+      for (const note of affected) await this.db.notes.put({ ...note, collection: replacement });
+      return affected.length;
+    });
+  }
+
   /** Set inbox state on the latest record, independently of concurrent content edits. */
   async setInbox(id: string, inbox: boolean): Promise<Note> {
     return this.db.transaction('rw', this.db.notes, async () => {

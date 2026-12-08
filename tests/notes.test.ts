@@ -203,6 +203,29 @@ describe('notes repository', () => {
     expect((await notes.get(one.id))?.note.tags).toEqual(['Old']);
     expect((await notes.get(two.id))?.note.tags).toEqual(['Old']);
   });
+  it('atomically renames collection labels across active notes and trash', async () => {
+    const first = await notes.create('First'); const second = await notes.create('Second'); const third = await notes.create('Third');
+    await notes.setCollection(first.id, 'Research'); await notes.setCollection(second.id, 'research');
+    await notes.setCollection(third.id, 'Archive'); await notes.trash(second.id, second.rev);
+    expect((await notes.collectionCounts()).find(item => item.key === 'research')?.noteIds).toHaveLength(2);
+    await expect(notes.renameCollection('Research', 'Archive', [first.id, third.id])).rejects.toThrow('membership changed');
+    await Promise.all([notes.renameCollection('Research', 'Archive', [first.id, second.id]), notes.save(first.id, first.rev, 'Edited', { type: 'doc' }, 'text')]);
+    expect((await notes.get(first.id))?.note).toMatchObject({ title: 'Edited', collection: 'Archive' });
+    expect((await notes.get(second.id))?.note.collection).toBe('Archive');
+    expect((await notes.collectionCounts()).find(item => item.key === 'archive')?.noteIds).toHaveLength(3);
+    await notes.renameCollection('archive', 'ARCHIVE', [first.id, second.id, third.id]);
+    expect((await notes.get(first.id))?.note.collection).toBe('ARCHIVE');
+  });
+  it('rolls back a failed collection rename', async () => {
+    const first = await notes.create('First'); const second = await notes.create('Second');
+    await notes.setCollection(first.id, 'Before'); await notes.setCollection(second.id, 'Before');
+    const put = db.notes.put.bind(db.notes); let calls = 0; const original = db.notes.put;
+    db.notes.put = ((...args: Parameters<typeof db.notes.put>) => ++calls === 2 ? Promise.reject(new Error('quota')) : put(...args)) as typeof db.notes.put;
+    try { await expect(notes.renameCollection('Before', 'After', [first.id, second.id])).rejects.toThrow(); }
+    finally { db.notes.put = original; }
+    expect((await notes.get(first.id))?.note.collection).toBe('Before');
+    expect((await notes.get(second.id))?.note.collection).toBe('Before');
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

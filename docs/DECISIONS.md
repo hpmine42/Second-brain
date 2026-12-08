@@ -95,3 +95,7 @@ A seven-day reminder is calculated from the locally recorded download-start time
 ## 017 — Confirmed atomic tag rename
 
 Global tag rename scans active and trashed note labels and captures the exact affected note IDs on opening confirmation. The transaction checks that membership still matches the preview, then updates all affected records atomically and merges destination duplicates without changing content revisions. If the library changes before confirmation the user must cancel and reopen to review; storage failure rolls back. Tag labels are still per-note metadata rather than independent entities and are not in version history.
+
+## 018 — Confirmed atomic collection rename
+
+A collection rename is a transaction over existing per-note labels, including trash; it checks the exact member IDs captured when the confirmation opened. Renaming to an existing label combines the groups; it does not create a separate collection entity or alter note content revisions. Failure rolls back all writes. Snapshots do not contain collection metadata.

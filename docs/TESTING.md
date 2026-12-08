@@ -117,3 +117,8 @@ Unit tests cover shared metadata, case-insensitive matching, ranking, limits and
 ## Global tag rename checkpoint
 
 Repository tests cover active and trashed notes, case-only rename, destination collisions, exact membership conflict, concurrent content edits and rollback after a simulated write failure. A component test confirms storage failure leaves the dialog open and tags intact. A browser test checks confirmation/cancellation, duplicate merging and cross-tab live updates on desktop/mobile Chromium. Node 26 lint/typecheck, 95 unit/component tests, root/subpath builds, 64 desktop/mobile Chromium subpath and 32 root Chromium executions passed. Large-library performance, physical-device use and CI/WebKit remain to be verified.
+
+
+## Global collection rename checkpoint
+
+Repository tests cover active and trashed notes, destination merging, case-only rename, membership conflict, concurrent content edits and rollback on simulated write failure. A component test keeps the confirmation open and existing label intact after failure. Node 26 lint/typecheck, 98 unit/component tests, root/subpath builds, 66 desktop/mobile Chromium subpath and 33 root Chromium executions passed locally, including cancellation/confirmation and cross-tab updates. Large-library performance, physical devices and CI/WebKit remain to be verified.
