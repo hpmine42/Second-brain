@@ -157,8 +157,8 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
     let fresh: { note: Note; body: NoteBody };
     try { fresh = await notes.restoreVersion(record.note.id, versionId, expectedRev); }
     catch (error) {
-      if (error instanceof RevisionConflict) throw new Error('This note changed in another window. Close history and review the latest note before trying again.');
-      throw new Error('Could not restore this version. The current note was not replaced.');
+      if (error instanceof RevisionConflict) throw new Error('This note changed in another window. Close history and review the latest note before trying again.', { cause: error });
+      throw new Error('Could not restore this version. The current note was not replaced.', { cause: error });
     }
     if (fresh.note.rev > controller.currentRevision) {
       if (controller.acceptRemote(fresh.note.rev, { title: fresh.note.title, content: fresh.body.content, plainText: fresh.body.plainText })) {
