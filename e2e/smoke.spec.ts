@@ -837,3 +837,28 @@ test('single-note backup flushes the draft and imports the attachment as a copy'
   await rows.first().click();
   await expect(attachments.getByText(/one.bin/)).toBeVisible();
 });
+
+test('a quick-capture draft survives reload in the same tab and clears after save', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Quick capture' });
+  await dialog.getByLabel('Title (optional)').fill('Recovered capture');
+  await dialog.getByLabel('Text', { exact: true }).fill('Unsaved draft text');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Quick capture' }).click();
+  await expect(other.getByRole('dialog').getByLabel('Text', { exact: true })).toHaveValue('');
+  await other.close();
+  page.once('dialog', prompt => { void prompt.accept(); });
+  await page.reload();
+  await expect(page.getByText('Unsaved capture in this tab')).toBeVisible();
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  dialog = page.getByRole('dialog', { name: 'Quick capture' });
+  await expect(dialog.getByLabel('Title (optional)')).toHaveValue('Recovered capture');
+  await expect(dialog.getByLabel('Text', { exact: true })).toHaveValue('Unsaved draft text');
+  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Recovered capture');
+  if (await page.getByRole('button', { name: 'Back to notes' }).isVisible()) await page.getByRole('button', { name: 'Back to notes' }).click();
+  await page.getByRole('button', { name: 'Quick capture' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Text', { exact: true })).toHaveValue('');
+});

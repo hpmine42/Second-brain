@@ -13,6 +13,7 @@ beforeEach(async () => {
   // jsdom has no layout engine; ProseMirror asks for caret rectangles while typing.
   Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} } as unknown as DOMRectList);
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+  sessionStorage.clear();
   await database.delete(); await database.open();
 });
 afterEach(async () => { cleanup(); await database.delete(); });

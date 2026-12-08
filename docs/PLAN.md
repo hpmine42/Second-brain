@@ -60,7 +60,7 @@ Notes can be starred in the editor and filtered in All notes. Favorite metadata 
 
 ## Quick capture checkpoint
 
-All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. An unsaved capture exists only in memory and can still be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. At this earlier checkpoint there was no inbox; the later inbox checkpoint adds a local filter. Background capture, sharing extensions and persistent unsaved drafts remain absent. M7 remains open.
+All notes offers a quick-capture dialog that creates a normal local note from a title and plain text. The current editor is flushed first; accidental outside dismissal is blocked when text exists, cancellation asks for confirmation, and storage failure leaves the capture available to copy or retry. At this earlier checkpoint an unsaved capture existed only in memory and could be lost on crashes or browser termination; the browser's unload warning is not guaranteed on mobile. At this earlier checkpoint there was no inbox; the later inbox checkpoint adds a local filter. Background capture and sharing extensions were absent; see the later recovery checkpoint for temporary per-tab drafts. M7 remains open.
 
 ## Markdown export checkpoint
 
@@ -92,7 +92,7 @@ A UTF-8 Markdown file up to 2 MB can be previewed and imported as a new regular 
 
 ## Inbox checkpoint
 
-Quick capture now atomically creates a regular note marked for inbox processing. All notes has an inbox filter which can be combined with tags/favorites; the editor can mark any note processed or return it to the inbox without deleting it or changing its content revision. Metadata changes read the latest record transactionally, are observed across tabs and survive trash/restore and backup v5. v1–v4 imports remain supported. Existing captures from older builds stay ordinary notes and can be manually moved to the inbox. The filter is not a separate dashboard, share extension or persistent unsaved-capture recovery; M7 remains incomplete.
+Quick capture now atomically creates a regular note marked for inbox processing. All notes has an inbox filter which can be combined with tags/favorites; the editor can mark any note processed or return it to the inbox without deleting it or changing its content revision. Metadata changes read the latest record transactionally, are observed across tabs and survive trash/restore and backup v5. v1–v4 imports remain supported. Existing captures from older builds stay ordinary notes and can be manually moved to the inbox. The filter is not a separate dashboard or share extension; see the later recovery checkpoint for temporary per-tab drafts. M7 remains incomplete.
 
 ## Note links and graph checkpoint
 
@@ -145,3 +145,7 @@ Production HTML now includes a restrictive meta CSP: scripts and connections are
 ## Search indexing and synthetic performance checkpoint
 
 Search reads note metadata and bodies in small transactional batches and sends batches to its worker instead of opening a separate transaction per note. Indexing completion is reported only after a final worker query reply, and unreadable notes or worker failures show an incomplete-search warning that is not cleared by typing. A 5,000-note browser smoke now exercises list rendering and a complete local search index; a sample local Chromium run took about 2.3 seconds to render the list and 8.4 seconds from search navigation to the completed 100-result query on the sandbox. These numbers are not device benchmarks or latency guarantees; the list remains unvirtualized and whole-library metadata is scanned. M7/M10 performance and physical-device work remain open.
+
+## Capture recovery checkpoint
+
+An unsaved quick capture is best-effort saved to per-tab session storage and can be recovered after reload. Unreadable stored data requires explicit discard, failures are surfaced, and clearing a draft after a successful note save can be retried without creating another note in the same dialog. Session storage is unencrypted, is not included in backups and can be cleared or lost when the tab/browser closes; a new tab opened with an opener may inherit a copy. IndexedDB note creation and session storage cleanup are not atomic: a crash or cleanup failure after save can leave a stale draft, and saving it again can create a duplicate. Check for the note before resaving. Physical-device lifecycle behavior remains unverified. This does not complete M7 or provide durable recovery.

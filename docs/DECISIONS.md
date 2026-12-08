@@ -74,7 +74,7 @@ Tags are optional labels stored on each note, not mutable global entities. Trans
 
 ## 012 — Local inbox state and backup v5
 
-Inbox is optional metadata on a normal note; capture creates the note and its inbox flag in one transaction. Explicit set operations read the current metadata and do not affect content revisions. Processing removes the inbox flag but never deletes the note. Backup v5 preserves the state, with strict v1–v4 imports supported; older builds reject v5 and may refuse to export newer fields. No backend, inbox-only data store, share extension or crash-persistent capture draft is introduced.
+Inbox is optional metadata on a normal note; capture creates the note and its inbox flag in one transaction. Explicit set operations read the current metadata and do not affect content revisions. Processing removes the inbox flag but never deletes the note. Backup v5 preserves the state, with strict v1–v4 imports supported; older builds reject v5 and may refuse to export newer fields. At this checkpoint no backend, inbox-only data store, share extension or crash-persistent capture draft was introduced; see the later capture recovery checkpoint.
 
 ## 013 — Explicit note links and backup v6
 
@@ -111,3 +111,7 @@ Static GitHub Pages cannot set custom response headers, so the production Vite b
 ## 021 — Batched search reads and worker completion barrier
 
 Search reads metadata and bodies together in bounded 32-note IndexedDB transactions, sends batches to the worker and yields periodically. A final query reply confirms the worker processed earlier indexing messages before the UI claims preparation is finished. Missing records or worker failures surface an incomplete-search warning. The change does not virtualize the note list, bound the worker's entire message queue or promise performance on large documents or physical devices.
+
+## Best-effort capture recovery
+
+Quick capture writes its unsaved text synchronously to sessionStorage in the current browsing context; it is separate from IndexedDB and full backups, unencrypted, subject to quota and browser lifecycle, and not a cross-device recovery guarantee. An opener can cause browsers to clone session storage into a new tab. Unreadable data is not overwritten without confirmation, and storage read/write/cleanup failures are surfaced. The note is created atomically in IndexedDB before the temporary draft is removed; these stores cannot commit atomically together. If the app crashes after creation or removal fails, a stale draft can reappear and saving it again may create a duplicate. During the same open dialog a failed cleanup cannot trigger a second create; retry cleanup or open the saved note. Users should check for an existing note before resaving a recovered draft. This is not a substitute for backups.
