@@ -9,20 +9,20 @@ import { CAPTURE_DRAFT_KEY, readCaptureDraft } from '../src/features/capture/ses
 beforeEach(async () => { sessionStorage.clear(); await database.delete(); await database.open(); });
 afterEach(async () => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); await database.delete(); });
 const props = { prepare: async () => true, onCreated: vi.fn() };
-async function open() { fireEvent.click(screen.getByRole('button', { name: 'Quick capture' })); return screen.findByRole('dialog', { name: 'Quick capture' }); }
+async function open() { fireEvent.click(screen.getByRole('button', { name: 'Schnellerfassung' })); return screen.findByRole('dialog', { name: 'Schnellerfassung' }); }
 describe('temporary capture recovery', () => {
   it('restores the tab draft on remount, then clears it after successful save', async () => {
     const view = render(<QuickCapture {...props}/>);
     const dialog = await open();
-    fireEvent.change(within(dialog).getByLabelText('Title (optional)'), { target: { value: 'Remember' } });
+    fireEvent.change(within(dialog).getByLabelText('Titel (optional)'), { target: { value: 'Remember' } });
     fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'A draft\nsecond line' } });
     expect(readCaptureDraft()).toEqual({ kind: 'draft', draft: { title: 'Remember', text: 'A draft\nsecond line' } });
     view.unmount();
     render(<QuickCapture {...props}/>);
-    expect(screen.getByText('Unsaved capture in this tab')).toBeDefined();
+    expect(screen.getByText('Ungespeicherter Entwurf in diesem Tab')).toBeDefined();
     const restored = await open();
     expect((within(restored).getByLabelText('Text') as HTMLTextAreaElement).value).toBe('A draft\nsecond line');
-    fireEvent.click(within(restored).getByRole('button', { name: 'Save note' }));
+    fireEvent.click(within(restored).getByRole('button', { name: 'Notiz speichern' }));
     await waitFor(async () => expect(await notes.list()).toHaveLength(1));
     expect(readCaptureDraft()).toEqual({ kind: 'empty' });
   });
@@ -31,7 +31,7 @@ describe('temporary capture recovery', () => {
     render(<QuickCapture {...props}/>);
     const dialog = await open();
     fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'Still here' } });
-    expect(within(dialog).getByRole('status').textContent).toContain('unavailable');
+    expect(within(dialog).getByRole('status').textContent).toContain('nicht verfügbar');
     expect((within(dialog).getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Still here');
     set.mockRestore();
   });
@@ -40,14 +40,14 @@ describe('temporary capture recovery', () => {
     const dialog = await open();
     fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'Save once' } });
     const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked'); });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toContain('note is saved');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Notiz speichern' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('Notiz ist gespeichert');
     expect(await notes.list()).toHaveLength(1);
-    expect(within(dialog).queryByRole('button', { name: 'Save note' })).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry clearing draft' }));
+    expect(within(dialog).queryByRole('button', { name: 'Notiz speichern' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entwurf erneut löschen' }));
     expect(await notes.list()).toHaveLength(1);
     remove.mockRestore();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry clearing draft' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Entwurf erneut löschen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(readCaptureDraft()).toEqual({ kind: 'empty' });
     expect(await notes.list()).toHaveLength(1);
@@ -56,11 +56,11 @@ describe('temporary capture recovery', () => {
     sessionStorage.setItem(CAPTURE_DRAFT_KEY, '{broken');
     render(<QuickCapture {...props}/>);
     const dialog = await open();
-    expect(within(dialog).getByRole('alert').textContent).toContain('unreadable');
+    expect(within(dialog).getByRole('alert').textContent).toContain('nicht lesbar');
     expect(within(dialog).queryByLabelText('Text')).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard unreadable draft…' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unlesbaren Entwurf verwerfen…' }));
     expect(sessionStorage.getItem(CAPTURE_DRAFT_KEY)).toBe('{broken');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm discard unreadable draft' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unlesbaren Entwurf verwerfen' }));
     expect(within(dialog).getByLabelText('Text')).toBeDefined();
     expect(readCaptureDraft()).toEqual({ kind: 'empty' });
   });
@@ -73,6 +73,6 @@ it('does not overwrite a draft if reading storage is initially blocked', async (
   const dialog = await open();
   expect(within(dialog).queryByLabelText('Text')).toBeNull();
   get.mockRestore();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Retry reading draft' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Entwurf erneut lesen' }));
   expect((within(dialog).getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Keep me');
 });

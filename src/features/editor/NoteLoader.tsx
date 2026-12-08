@@ -11,8 +11,8 @@ export const NoteLoader = forwardRef<EditorHandle, Props>(function NoteLoader({ 
     void notes.get(id).then(result => { if (alive) setRecord(result ?? null); }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [id]);
-  if (error) return <div className="detail-empty" role="alert">Could not open this note from local storage.</div>;
-  if (record === undefined) return <div className="detail-empty">Opening note…</div>;
-  if (!record || record.note.deletedAt !== null) return <div className="detail-empty"><h2>Note not found</h2><p>It may have been deleted in another window.</p><button className="button secondary" onClick={onClose}>Back to notes</button></div>;
+  if (error) return <div className="detail-empty" role="alert">Diese Notiz konnte nicht geöffnet werden.</div>;
+  if (record === undefined) return <div className="detail-empty">Notiz wird geöffnet…</div>;
+  if (!record || record.note.deletedAt !== null) return <div className="detail-empty"><h2>Notiz nicht gefunden</h2><p>Sie wurde möglicherweise in einem anderen Fenster gelöscht.</p><button className="button secondary" onClick={onClose}>Zurück zu Notizen</button></div>;
   return <NoteEditor ref={ref} record={record} spellcheck={spellcheck} onClose={onClose} onTrashed={onTrashed} onCopy={onCopy} onOpenLink={onOpenLink} runGuarded={runGuarded}/>;
 });

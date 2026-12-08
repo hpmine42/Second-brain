@@ -34,7 +34,7 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
   function reset() { setTitle(''); setText(''); setConfirmDiscard(false); setConfirmInvalid(false); setError(''); setOpen(false); setSavedNoteId(null); }
   function discard() {
     try { clearCaptureDraft(); setStorageError(false); reset(); }
-    catch { setStorageError(true); setError('Could not clear the temporary draft. Your current text is still here; try again or copy it.'); }
+    catch { setStorageError(true); setError('Der Entwurf konnte nicht gelöscht werden. Dein Text ist noch hier; versuche es erneut oder kopiere ihn.'); }
   }
   function retryRead() {
     const result = readCaptureDraft();
@@ -45,7 +45,7 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
   }
   function discardInvalid() {
     try { clearCaptureDraft(); setInvalidDraft(false); setConfirmInvalid(false); setStorageError(false); setError(''); }
-    catch { setStorageError(true); setError('Could not clear the unreadable temporary draft.'); }
+    catch { setStorageError(true); setError('Der unlesbare Entwurf konnte nicht gelöscht werden.'); }
   }
   async function changeOpen(next: boolean) {
     if (busy || preparing.current) return;
@@ -61,12 +61,12 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
   function retryCleanup() {
     if (!savedNoteId) return;
     try { clearCaptureDraft(); }
-    catch { setStorageError(true); setError('The note is saved, but the temporary draft could not be cleared. Retry or open the saved note; the old draft may reappear.'); return; }
+    catch { setStorageError(true); setError('Die Notiz ist gespeichert, aber der Entwurf konnte nicht gelöscht werden. Versuche es erneut oder öffne die Notiz. Der alte Entwurf kann erneut erscheinen.'); return; }
     setStorageError(false); finishSaved(savedNoteId);
   }
   async function save() {
     if (saving.current) return;
-    if (!title.trim() && !text.trim()) { setError('Write a title or some text first.'); return; }
+    if (!title.trim() && !text.trim()) { setError('Schreibe zuerst einen Titel oder Text.'); return; }
     saving.current = true; setBusy(true); setError('');
     const paragraphs = text.split('\n').map(line => line ? { type: 'paragraph', content: [{ type: 'text', text: line }] } : { type: 'paragraph' });
     let id: string;
@@ -74,30 +74,30 @@ export function QuickCapture({ prepare, onCreated }: { prepare: () => Promise<bo
       const note = await notes.createFromDraft(title, { type: 'doc', content: paragraphs }, text, { inbox: true });
       id = note.id;
     } catch {
-      setError('Could not save this note. Your text is still here; check browser storage or copy it before leaving.');
+      setError('Die Notiz konnte nicht gespeichert werden. Dein Text ist noch hier; prüfe den Speicher oder kopiere ihn.');
       saving.current = false; setBusy(false); return;
     }
     setSavedNoteId(id);
     try { clearCaptureDraft(); }
     catch {
-      setStorageError(true); setError('The note is saved, but the temporary draft could not be cleared. Retry or open the saved note; the old draft may reappear.');
+      setStorageError(true); setError('Die Notiz ist gespeichert, aber der Entwurf konnte nicht gelöscht werden. Versuche es erneut oder öffne die Notiz. Der alte Entwurf kann erneut erscheinen.');
       saving.current = false; setBusy(false); return;
     }
     setStorageError(false); saving.current = false; setBusy(false);
     finishSaved(id);
   }
   return <Dialog.Root open={open} onOpenChange={next => void changeOpen(next)}>
-    <Dialog.Trigger asChild><button type="button" className="filter-toggle">Quick capture</button></Dialog.Trigger>
-    {!open && dirty && <span className="capture-draft-hint">Unsaved capture in this tab</span>}
+    <Dialog.Trigger asChild><button type="button" className="filter-toggle">Schnellerfassung</button></Dialog.Trigger>
+    {!open && dirty && <span className="capture-draft-hint">Ungespeicherter Entwurf in diesem Tab</span>}
     <Dialog.Portal><Dialog.Overlay className="dialog-overlay"/><Dialog.Content className="dialog-content capture-dialog" onEscapeKeyDown={event => { if (busy || savedNoteId) event.preventDefault(); }} onPointerDownOutside={event => { if (busy || dirty || savedNoteId || invalidDraft) event.preventDefault(); }}>
-      <Dialog.Title className="dialog-title">Quick capture</Dialog.Title><Dialog.Description className="dialog-description">Save a thought to your inbox as a new note. A temporary draft may survive a reload in this tab, but can disappear when the tab or browser closes. It is not encrypted or included in backups.</Dialog.Description>
-      {readBlocked ? <><p role="alert">Temporary capture storage could not be read. Retry before writing to avoid overwriting an existing draft.</p><button className="button secondary" onClick={retryRead}>Retry reading draft</button><button className="button secondary" onClick={() => setOpen(false)}>Close</button></> : invalidDraft ? <><p role="alert">A temporary capture in this tab is unreadable. It has not been overwritten.</p>{confirmInvalid ? <><p>Discard the unreadable draft? It cannot be recovered here.</p><button className="button destructive" onClick={discardInvalid}>Confirm discard unreadable draft</button><button className="button secondary" onClick={() => setConfirmInvalid(false)}>Keep unreadable draft</button></> : <button className="button secondary" onClick={() => setConfirmInvalid(true)}>Discard unreadable draft…</button>}<button className="button secondary" onClick={() => setOpen(false)}>Close</button></> : <>
-      <label htmlFor="capture-title">Title <span>(optional)</span></label><input id="capture-title" maxLength={100000} value={title} disabled={busy || Boolean(savedNoteId)} onChange={event => update(event.target.value, text)}/>
+      <Dialog.Title className="dialog-title">Schnellerfassung</Dialog.Title><Dialog.Description className="dialog-description">Speichere eine Idee im Eingang. Der temporäre Entwurf kann beim Schließen verloren gehen. Er ist unverschlüsselt und nicht in Sicherungen enthalten.</Dialog.Description>
+      {readBlocked ? <><p role="alert">Der Entwurfsspeicher ist nicht lesbar. Versuche es erneut, bevor du schreibst.</p><button className="button secondary" onClick={retryRead}>Entwurf erneut lesen</button><button className="button secondary" onClick={() => setOpen(false)}>Schließen</button></> : invalidDraft ? <><p role="alert">Ein Entwurf in diesem Tab ist nicht lesbar. Er wurde nicht überschrieben.</p>{confirmInvalid ? <><p>Unlesbaren Entwurf verwerfen? Er kann hier nicht wiederhergestellt werden.</p><button className="button destructive" onClick={discardInvalid}>Unlesbaren Entwurf verwerfen</button><button className="button secondary" onClick={() => setConfirmInvalid(false)}>Entwurf behalten</button></> : <button className="button secondary" onClick={() => setConfirmInvalid(true)}>Unlesbaren Entwurf verwerfen…</button>}<button className="button secondary" onClick={() => setOpen(false)}>Schließen</button></> : <>
+      <label htmlFor="capture-title">Titel <span>(optional)</span></label><input id="capture-title" maxLength={100000} value={title} disabled={busy || Boolean(savedNoteId)} onChange={event => update(event.target.value, text)}/>
       <label htmlFor="capture-text">Text</label><textarea id="capture-text" maxLength={5000000} value={text} disabled={busy || Boolean(savedNoteId)} onChange={event => update(title, event.target.value)}/>
-      {storageError && <p role="status">Temporary draft storage is unavailable. Your current text may be lost on reload or closing this tab; copy it or save the note.</p>}
+      {storageError && <p role="status">Der Entwurfsspeicher ist nicht verfügbar. Kopiere den Text oder speichere die Notiz, bevor du den Tab schließt.</p>}
       {error && <p role="alert" className="dialog-error">{error}</p>}
-      {confirmDiscard && <p role="alert">Discard this unsaved capture? Its text will be lost.</p>}
-      <div className="dialog-actions">{savedNoteId ? <><button className="button secondary" onClick={retryCleanup}>Retry clearing draft</button><button className="button" onClick={() => finishSaved(savedNoteId)}>Open saved note</button></> : confirmDiscard ? <><button className="button secondary" disabled={busy} onClick={() => setConfirmDiscard(false)}>Keep writing</button><button className="button destructive" disabled={busy} onClick={discard}>Discard capture</button>{storageError && <button className="button secondary" onClick={reset}>Leave without clearing temporary storage (an older draft may reappear)</button>}</> : <><button className="button secondary" disabled={busy} onClick={() => void changeOpen(false)}>Cancel</button><button className="button" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save note'}</button></>}</div>
+      {confirmDiscard && <p role="alert">Entwurf verwerfen? Der Text geht verloren.</p>}
+      <div className="dialog-actions">{savedNoteId ? <><button className="button secondary" onClick={retryCleanup}>Entwurf erneut löschen</button><button className="button" onClick={() => finishSaved(savedNoteId)}>Gespeicherte Notiz öffnen</button></> : confirmDiscard ? <><button className="button secondary" disabled={busy} onClick={() => setConfirmDiscard(false)}>Weiterschreiben</button><button className="button destructive" disabled={busy} onClick={discard}>Entwurf verwerfen</button>{storageError && <button className="button secondary" onClick={reset}>Verlassen, ohne den Entwurf zu löschen (ein älterer Entwurf kann erneut erscheinen)</button>}</> : <><button className="button secondary" disabled={busy} onClick={() => void changeOpen(false)}>Abbrechen</button><button className="button" disabled={busy} onClick={() => void save()}>{busy ? 'Speichern…' : 'Notiz speichern'}</button></>}</div>
       </>}
       {invalidDraft && error && <p role="alert" className="dialog-error">{error}</p>}
     </Dialog.Content></Dialog.Portal>
