@@ -1,5 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+
+async function expectNoOverflow(page: Page) {
+  const detail = await page.evaluate(() => ({
+    innerWidth, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+    offenders: [...document.querySelectorAll<HTMLElement>('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 0.5).slice(0, 12).map(el => ({ tag: el.tagName, className: el.className?.toString(), right: Math.round(el.getBoundingClientRect().right), width: Math.round(el.getBoundingClientRect().width) })),
+  }));
+  expect(detail.scrollWidth, JSON.stringify(detail)).toBeLessThanOrEqual(detail.innerWidth);
+}
 
 test('German guide can be replayed and follows the app without creating notes', async ({ page }) => {
   await page.goto('./');
@@ -12,7 +20,7 @@ test('German guide can be replayed and follows the app without creating notes', 
   for (const title of ['Notiz erstellen', 'Idee festhalten', 'Ordnen und verknüpfen', 'Tagesnotizen', 'Suchen', 'Verbindungen', 'Papierkorb', 'Sicherung']) {
     await guide.getByRole('button', { name: 'Weiter' }).click();
     await expect(guide.getByRole('heading', { name: title })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expectNoOverflow(page);
   }
   await expect(page.getByRole('heading', { name: /Einstellungen/ })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
@@ -37,7 +45,7 @@ test('guide and navigation fit phone and tablet widths', async ({ page }) => {
     const guide = page.getByRole('region', { name: 'Anleitung' });
     await expect(guide.getByRole('heading', { name: 'Deine Notizen' })).toBeVisible();
     for (let i = 0; i < 8; i++) {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expectNoOverflow(page);
       const buttons = await guide.getByRole('button').all();
       for (const button of buttons) {
         const box = await button.boundingBox();
