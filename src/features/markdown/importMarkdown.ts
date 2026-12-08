@@ -65,6 +65,6 @@ export function parseMarkdown(bytes: Uint8Array, filename: string): MarkdownPrev
     return { title, content: document.toJSON() as object, plainText };
   } catch (failure) {
     if (failure instanceof Error && /not supported|unsupported|too large|too complex/.test(failure.message)) throw failure;
-    throw new Error('Could not safely read this Markdown. Your original file was not changed.');
+    throw new Error('Could not safely read this Markdown. Your original file was not changed.', { cause: failure });
   }
 }

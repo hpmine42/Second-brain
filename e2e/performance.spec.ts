@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 test('synthetic 5000-note library can be indexed and searched locally', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('./');
+  // Wait for Dexie to finish opening the real schema before raw IndexedDB seeding.
+  await expect(page.getByRole('region', { name: 'All notes' }).getByRole('heading', { name: 'A fresh page awaits' })).toBeVisible({ timeout: 30_000 });
   await page.evaluate(async () => {
     const open = indexedDB.open('second-brain-app-v1');
     const db = await new Promise<IDBDatabase>((resolve, reject) => { open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error); });
