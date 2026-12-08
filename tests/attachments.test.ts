@@ -1,0 +1,83 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BrainDatabase } from '../src/database/schema';
+import { NotesRepository } from '../src/database/notes';
+import { AttachmentRepository, MAX_ATTACHMENT_BYTES } from '../src/database/attachments';
+import { BackupRepository, parseBackup } from '../src/database/backup';
+let source: BrainDatabase, destination: BrainDatabase;
+beforeEach(() => { source = new BrainDatabase(`attachments-${crypto.randomUUID()}`); destination = new BrainDatabase(`dest-${crypto.randomUUID()}`); });
+afterEach(async () => { await source.delete(); await destination.delete(); });
+describe('attachments', () => {
+  it('retains binary data through trash/restore and deletes it with the note', async () => {
+    const notes = new NotesRepository(source), attachments = new AttachmentRepository(source);
+    const note = await notes.create('With file');
+    const file = await attachments.add(note.id, 'test.bin', 'application/octet-stream', new Uint8Array([0, 128, 255]));
+    expect((await attachments.get(note.id, file.id)).bytes).toEqual(new Uint8Array([0, 128, 255]));
+    await notes.trash(note.id, note.rev);
+    await expect(attachments.get(note.id, file.id)).rejects.toThrow();
+    await notes.restore(note.id, note.rev + 1);
+    expect((await attachments.get(note.id, file.id)).bytes).toEqual(new Uint8Array([0, 128, 255]));
+    await notes.trash(note.id, note.rev + 2);
+    await notes.deleteForever(note.id, note.rev + 3);
+    expect(await source.attachments.count()).toBe(0);
+    expect(await source.attachmentData.count()).toBe(0);
+  });
+  it('rejects invalid files and rolls back if the binary write fails', async () => {
+    const note = await new NotesRepository(source).create('Keep');
+    const service = new AttachmentRepository(source);
+    await expect(service.add(note.id, '../unsafe', '', new Uint8Array())).rejects.toThrow();
+    await expect(service.add(note.id, 'large', '', new Uint8Array(MAX_ATTACHMENT_BYTES + 1))).rejects.toThrow();
+    const hook = () => { throw new Error('disk full'); };
+    source.attachmentData.hook('creating', hook);
+    await expect(service.add(note.id, 'safe.txt', 'text/plain', new Uint8Array([1]))).rejects.toThrow('disk full');
+    source.attachmentData.hook('creating').unsubscribe(hook);
+    expect(await source.attachments.count()).toBe(0);
+    expect(await source.attachmentData.count()).toBe(0);
+  });
+  it('backs up bytes and restores copies atomically while rejecting malformed data', async () => {
+    const note = await new NotesRepository(source).create('With attachment');
+    const file = await new AttachmentRepository(source).add(note.id, 'bytes.bin', 'application/octet-stream', new Uint8Array([0, 1, 128, 255]));
+    const backup = await new BackupRepository(source).export('system');
+    expect(backup.formatVersion).toBe(8);
+    if (backup.formatVersion !== 8) throw new Error('Wrong format');
+    expect(backup.attachments).toHaveLength(1);
+    expect(parseBackup(JSON.stringify({ ...backup, formatVersion: 7 })).formatVersion).toBe(7);
+    expect(() => parseBackup(JSON.stringify({ ...backup, attachments: [{ ...backup.attachments[0], data: '!!!!' }] }))).toThrow();
+    expect(() => parseBackup(JSON.stringify({ ...backup, attachments: [{ ...backup.attachments[0], size: 5 }] }))).toThrow();
+    const service = new BackupRepository(destination);
+    await service.importCopies(backup);
+    expect((await new AttachmentRepository(destination).get(note.id, file.id)).bytes).toEqual(new Uint8Array([0, 1, 128, 255]));
+    await service.importCopies(backup);
+    const copiedNote = (await new NotesRepository(destination).list()).find(n => n.id !== note.id)!;
+    const copiedFile = (await new AttachmentRepository(destination).list(copiedNote.id))[0]!;
+    expect(copiedFile.id).not.toBe(file.id);
+    expect((await new AttachmentRepository(destination).get(copiedNote.id, copiedFile.id)).bytes).toEqual(new Uint8Array([0, 1, 128, 255]));
+    await source.attachmentData.delete(file.id);
+    await expect(new BackupRepository(source).export('system')).rejects.toThrow('incomplete');
+  });
+  it('rolls back note, attachment metadata and bytes if importing binary data fails', async () => {
+    const note = await new NotesRepository(source).create('Keep');
+    await new AttachmentRepository(source).add(note.id, 'safe.txt', 'text/plain', new Uint8Array([1, 2, 3]));
+    const backup = await new BackupRepository(source).export('system');
+    const hook = () => { throw new Error('disk full'); };
+    destination.attachmentData.hook('creating', hook);
+    await expect(new BackupRepository(destination).importCopies(backup)).rejects.toThrow('disk full');
+    destination.attachmentData.hook('creating').unsubscribe(hook);
+    expect(await destination.notes.count()).toBe(0);
+    expect(await destination.noteBodies.count()).toBe(0);
+    expect(await destination.attachments.count()).toBe(0);
+    expect(await destination.attachmentData.count()).toBe(0);
+  });
+  it('empty trash removes attachment data without affecting active notes', async () => {
+    const notes = new NotesRepository(source), files = new AttachmentRepository(source);
+    const a = await notes.create('Active'), b = await notes.create('Discarded');
+    const kept = await files.add(a.id, 'keep.txt', '', new Uint8Array([1]));
+    await files.add(b.id, 'discard.txt', '', new Uint8Array([2]));
+    await notes.trash(b.id, b.rev);
+    await notes.emptyTrash();
+    expect((await files.get(a.id, kept.id)).bytes).toEqual(new Uint8Array([1]));
+    expect(await source.attachments.count()).toBe(1);
+    expect(await source.attachmentData.count()).toBe(1);
+  });
+
+});

@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -6,9 +7,24 @@ const base = process.env.BASE_PATH || '/';
 if (!base.startsWith('/') || !base.endsWith('/') || base.includes('..')) {
   throw new Error('BASE_PATH must begin and end with / and must not contain ..');
 }
+// Pages cannot set response headers. Apply a restrictive meta policy to production
+// HTML only; Vite's development client needs its own injected scripts and socket.
+function productionCsp(): Plugin {
+  return {
+    name: 'production-content-security-policy', apply: 'build',
+    transformIndexHtml: { order: 'pre', handler(html) {
+      const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      if (scripts.length !== 1 || !scripts[0]?.[1]) throw new Error('Expected exactly one inline theme script for CSP.');
+      const hash = createHash('sha256').update(scripts[0][1], 'utf8').digest('base64');
+      const policy = `default-src 'self'; script-src 'self' 'sha256-${hash}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'`;
+      if (!html.includes('<meta charset="UTF-8" />')) throw new Error('Expected charset marker for production CSP.');
+      return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+    } },
+  };
+}
 export default defineConfig({
   base,
-  plugins: [react(), VitePWA({
+  plugins: [productionCsp(), react(), VitePWA({
     registerType: 'prompt',
     injectRegister: null,
     includeAssets: ['mark.svg', 'mark-maskable.svg', 'icons/*.png'],

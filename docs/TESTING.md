@@ -58,3 +58,91 @@ A further PR run 47714703975 failed the new creation-failure component assertion
 ## Pinned notes checkpoint
 
 Repository tests cover pin sorting, concurrent save and pin changes, trash/restore, and failure on trashed notes. Backup tests verify pin and favorite round trips in v3, import of v1 and v2 as copies, strict rejection of v3-only fields in v2 and invalid pin values. A component test checks a failed pin operation retains the draft; desktop/mobile Chromium exercise pin ordering, reload and another tab unpinning. Locally, Node 26 lint/typecheck, 62 unit/component tests, root/subpath builds, and the full 42 desktop/mobile Chromium executions passed. The initial backup test failed as expected after changing the export format from v2 to v3; it was updated to check both legacy versions and the new format, not removed. GitHub Actions push run 47718992140 and PR run 47718997215 passed 84 browser executions across Chromium and WebKit emulation on commit 4bb36cf. Real-device behavior remains unverified. The Vite bundle-size warning persists.
+
+
+## Tag and Pages checkpoint
+
+Node 26 lint/typecheck, 66 unit/component tests and root/subpath builds passed. Tests cover concurrent tag additions, save and removal across connections, limits and malformed names, trash/restore, backup v4 round trip and strict legacy v1/v2/v3 imports, plus UI filtering and storage failure. Forty-four desktop/mobile Chromium executions passed locally on the subpath build, and all 22 desktop Chromium cases passed on a root build, including offline/update and tags. GitHub Actions push run 47875039869 and PR run 47875109745 passed the subpath Chromium/WebKit matrix and root Chromium suite at ba7f495; physical devices and real hosting remain unverified. CI is extended to build and test the root path after the existing subpath matrix.
+
+An existing create/trash/restore component test failed with a stale revision: switching views could display an old active-note query result as the trash query while it was still loading. Results are now scoped to the originating view and a delayed-query regression checks that no stale Restore action appears; both the original and regression tests passed 15 repeats. An initial version of the regression asserted synchronously before async navigation completed; it now waits for the loading state and still asserts the stale action is absent.
+
+GitHub Pages reports `build_type=workflow`; main run 47872406610 successfully built and tested its repository subpath and uploaded a Pages artifact, but its deploy job was skipped. This does not prove the site is live. An attempt to fetch the public Pages URL from this environment failed, so no live URL, installation or offline behavior is claimed. The agent did not enable Pages, change variables or trigger deployment. The previous PR #1 was merged by the repository owner while the product remained incomplete.
+
+
+## Limited Markdown import checkpoint
+
+Unit tests cover the exported JSON-quoted title, common formatting, task lists and tables, UTF-8 and size limits, HTML/image/unsafe-link rejection including inside custom task-list tokens, and unsupported frontmatter. The Tiptap task-list lexer uses custom nested tokens that `marked.walkTokens` does not traverse; an explicit bounded traversal checks those children before parsing. A component test simulates a failed write and verifies the preview and existing note remain, then retries. Node 26 lint/typecheck, 70 unit/component tests, root/subpath builds, 46 desktop/mobile Chromium subpath executions and 23 root Chromium executions passed locally. GitHub Actions push run 47927058978 passed the subpath Chromium/WebKit matrix and root Chromium suite on commit 94ffc00; formatting parity with other Markdown applications and real-device import remain unverified. The PR run for the previous checkpoint succeeded after spending unusually long installing Playwright dependencies; no check was bypassed.
+
+
+## Inbox checkpoint
+
+Repository tests cover atomic capture creation, concurrent content/inbox changes and trash/restore. Backup tests verify v5 and strict v1–v4 compatibility. Component tests verify filtering, processing without deletion and preserving a draft on storage failure. A 320-pixel browser scenario checks editor action bounds, capture, cross-tab processing and retention of the note. Node 26 lint/typecheck, 73 unit/component tests, root/subpath builds, 48 desktop/mobile Chromium subpath and 24 root Chromium executions passed. GitHub Actions push run 47928076052 and PR run 47928089838 passed the subpath Chromium/WebKit matrix and root Chromium suite at c27dba6. Physical-device behavior remains unverified. At that checkpoint unsaved capture text remained memory-only; the inbox status is saved only once a capture is created. See the later recovery checkpoint.
+
+
+## Note links and bounded graph checkpoint
+
+Repository tests exercise concurrent link/content edits, duplicate/self/unavailable targets and removal after trash. Backup tests cover strict v1–v5 imports, v6 round trip, target-ID collision remapping and missing targets that collide with local notes. Component and desktop/mobile Chromium tests cover outgoing links, backlinks, graph navigation, reload and saving the old editor before switching. Node 26 lint/typecheck, 76 unit/component tests, root/subpath builds, 50 subpath desktop/mobile Chromium and 25 root Chromium executions passed locally. GitHub Actions push run 47929418761 and PR run 47929429057 passed the subpath Chromium/WebKit matrix and root Chromium suite at 62f4fa9. Graph accessibility beyond the list fallback, real-device usability and large-library performance remain unverified. Links are separate metadata, not inline document links; the graph intentionally shows only 60 notes.
+
+
+## Attachment checkpoint
+
+Migration tests cover v1 and v2 to schema v3. Repository tests exercise binary round trip, filename/size rejection, transactional rollback on binary failure, trash/restore, permanent deletion and empty-trash cleanup. Backup tests verify v7 bytes, copy remapping, damaged/missing data rejection and transaction rollback; v1–v6 compatibility remains covered. A component test simulates storage failure. Browser tests attach, reload, download exact binary bytes, export/import a copy and confirm deletion. Node 26 lint/typecheck, 83 unit/component tests, root/subpath builds, 52 desktop/mobile Chromium subpath and 26 root Chromium executions passed locally. Push run 47931168848 passed the browser matrix; PR run 47931180076 failed on iPhone and iPad because the test reloaded immediately after the independently saved attachment, without waiting for the debounced note title save. The test now explicitly waits for the note save status before reload; the cause was established from CI check annotations. Physical-device file handling, quota/eviction and migration with unsaved old tabs remain unverified. The existing 25 MB total encoded backup limit may prevent backing up a library with large files; no attachments are silently omitted.
+
+
+## Basic collections checkpoint
+
+Repository tests cover transactional concurrent content edits, normalization, trash/restore and removal. Backup tests validate v8 collection data, v7 compatibility and malformed labels. Component and desktop/mobile Chromium browser tests cover assigning, filtering, cross-tab removal and reload. Node 26 lint/typecheck and unit/component checks passed; full subpath desktop/mobile Chromium suite passed 54 tests and root Chromium passed 27. The first root test attempt mistakenly used the default subpath with a root build and timed out; the corrected run set BASE_PATH=/ and passed. GitHub Actions push run 47933252856 and PR run 47933258720 passed the Chromium/WebKit matrix and root Chromium suite at 65153a6. Physical-device/accessibility review remains outstanding. Collections are single note labels, not hierarchical entities.
+
+
+## Search metadata checkpoint
+
+Search index tests cover adding and removing tag and collection terms. A browser test keeps search open in one tab while another adds and removes tags and a collection, confirming results appear and disappear without content revision changes. Node 26 lint, typecheck, 87 unit/component tests and root/subpath builds pass; all 56 subpath desktop/mobile Chromium and 28 root Chromium browser tests pass locally. CI/WebKit and real-device performance remain to be verified.
+
+
+## Backup reminder checkpoint
+
+Unit tests cover no notes, never, due, recent, invalid and future timestamps. Component tests verify live changes, dismissal and flushing a draft before opening backup settings; targeted desktop/mobile Chromium tests download a backup and check the saved title. An initial test exposed the component comparing a newly recorded timestamp against its earlier mount time; the live query now records its observation time. Reminder only runs while the note list is mounted, and a download start is not evidence of a saved or up-to-date backup. Node 26 lint, typecheck, 90 unit/component tests and root/subpath builds passed; 58 desktop/mobile Chromium subpath and 29 root Chromium executions passed locally. WebKit and physical-device checks remain outstanding.
+
+
+## Automated accessibility checkpoint
+
+The `e2e/accessibility.spec.ts` suite uses axe-core WCAG 2.0/2.1 A and AA plus 2.2 AA rule tags on library, editor, confirmation dialog, light/dark settings, dark editor, search and graph. It checks keyboard Enter/Escape and restoration of focus to the delete trigger. Targeted desktop/mobile Chromium scans passed for 2.0/2.1; the 2.2 run initially collided with another Playwright process sharing `test-results` and failed due to missing trace files rather than an accessibility assertion. Runs must not share an output directory concurrently. The corrected non-overlapping full subpath run passed 60 desktop/mobile Chromium tests including WCAG 2.2 AA, and root Chromium passed all 30 tests. Lint, typecheck, 90 unit/component tests, root/subpath builds and audit passed. Automated axe coverage is not WCAG conformance, nor a substitute for screen readers, comprehensive keyboard use or real devices. The new WebKit checks are pending CI.
+
+
+## Related-note suggestions checkpoint
+
+Unit tests cover shared metadata, case-insensitive matching, ranking, limits and excluding trash, self and already linked notes. A browser test confirms the suggestion appears, explains the match, opens after saving the source, and creates no backlink; Node 26 lint/typecheck, 92 unit/component tests, root/subpath builds, 62 desktop/mobile Chromium subpath and 31 root Chromium executions passed locally. GitHub Actions push run 48105186452 and PR run 48105203785 passed the Chromium/WebKit matrix and root Chromium at a7b6c86. Performance on large real libraries remains unverified.
+
+
+## Global tag rename checkpoint
+
+Repository tests cover active and trashed notes, case-only rename, destination collisions, exact membership conflict, concurrent content edits and rollback after a simulated write failure. A component test confirms storage failure leaves the dialog open and tags intact. A browser test checks confirmation/cancellation, duplicate merging and cross-tab live updates on desktop/mobile Chromium. Node 26 lint/typecheck, 95 unit/component tests, root/subpath builds, 64 desktop/mobile Chromium subpath and 32 root Chromium executions passed. Large-library performance, physical-device use and CI/WebKit remain to be verified.
+
+
+## Global collection rename checkpoint
+
+Repository tests cover active and trashed notes, destination merging, case-only rename, membership conflict, concurrent content edits and rollback on simulated write failure. A component test keeps the confirmation open and existing label intact after failure. Node 26 lint/typecheck, 98 unit/component tests, root/subpath builds, 66 desktop/mobile Chromium subpath and 33 root Chromium executions passed locally, including cancellation/confirmation and cross-tab updates. Large-library performance, physical devices and CI/WebKit remain to be verified.
+
+
+## Paged graph checkpoint
+
+A component regression covers moving off the last page when live deletion reduces the result count, unavailable targets, filtering and opening a note. Desktop/mobile Chromium tests seed 62 synthetic notes, page through them, filter and navigate an off-page target. Initial raw IndexedDB test setup bypassed Dexie live-query notifications and produced an empty view; reloading after seeding made the test read the intended database. Node 26 lint/typecheck, 99 unit/component tests, root/subpath builds, 68 desktop/mobile Chromium subpath and 34 root Chromium executions passed. Automated axe scans include the graph, but do not prove complete accessibility. CI/WebKit and real-device large-library performance remain unverified.
+
+
+## Single-note recovery backup checkpoint
+
+Repository tests cover scoped export of saved body, history, metadata and binary attachments; validation/import; missing bytes; independent size limits; and not marking a full backup as started. A component test simulates export failure and confirms the current draft is saved and remains visible. Browser tests download a note, verify exact content and bytes, import a copy and reopen its attachment. Node 26 lint/typecheck, 102 unit/component tests, root/subpath builds, 70 desktop/mobile Chromium subpath and 35 root Chromium executions passed. CI/WebKit, real-device download and storage limits remain unverified. The tests do not claim that separately imported links reconnect or that a multi-part full-library backup exists.
+
+
+## Production CSP checkpoint
+
+Playwright confirms that production HTML loads, an injected inline script is blocked and an external fetch is blocked; normal theme, offline shell, service-worker update and single-note backup scenarios passed in targeted desktop/mobile Chromium. `npm run dev` served the Vite refresh scripts without the production policy. Node 26 lint/typecheck, 102 unit/component tests, root/subpath builds, 72 desktop/mobile Chromium subpath and 36 root Chromium browser executions passed. WebKit CI remains to be verified. This policy allows same-origin scripts and inline styles, cannot provide frame-ancestors in a meta tag, and is not a replacement for a security review or same-origin isolation.
+
+
+## Search indexing and synthetic performance checkpoint
+
+Repository tests check ordered batched metadata/body reads and missing records. Component tests delay worker replies to verify that stale replies cannot report completion, and check that missing-body errors remain visible while typing. Browser tests retain edit/trash/cross-tab metadata coverage and seed 5,000 synthetic IndexedDB notes, render the list, await the completed worker query, and check the 100-result cap. One local desktop Chromium run measured approximately 2.3 seconds for the list and 8.4 seconds for search/index after navigation; earlier measurements are not a valid comparison because the old UI could report completion before the worker caught up. Timings vary by load and hardware, and no real device or real 5,000-note library was tested. Node 26 lint/typecheck, 105 unit/component tests, root/subpath builds, 74 desktop/mobile Chromium subpath and 37 root Chromium executions passed. WebKit/CI for this checkpoint remain pending.
+
+## Capture recovery checkpoint
+
+Component tests cover remount recovery, successful-save cleanup, quota/write failures, read failures, invalid data and cleanup failures without duplicate creation in the same dialog. Browser tests reload the same tab, check an independently opened tab, save, and check that the temporary draft was cleared. Node 26 lint/typecheck, 110 unit/component tests, root/subpath builds, 76 desktop/mobile Chromium subpath and 38 root Chromium executions passed; npm audit reported no vulnerabilities. Real mobile lifecycle and browser crash behavior are not verified, nor is cleanup atomic with note creation. CI WebKit results are tracked separately.

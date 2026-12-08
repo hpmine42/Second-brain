@@ -24,6 +24,14 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      - name: Build for origin root
+        run: npm run build
+        env:
+          BASE_PATH: /
+      - name: Test origin root
+        run: npx playwright test --project=chromium
+        env:
+          BASE_PATH: /
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
