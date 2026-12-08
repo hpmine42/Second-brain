@@ -132,3 +132,8 @@ A component regression covers moving off the last page when live deletion reduce
 ## Single-note recovery backup checkpoint
 
 Repository tests cover scoped export of saved body, history, metadata and binary attachments; validation/import; missing bytes; independent size limits; and not marking a full backup as started. A component test simulates export failure and confirms the current draft is saved and remains visible. Browser tests download a note, verify exact content and bytes, import a copy and reopen its attachment. Node 26 lint/typecheck, 102 unit/component tests, root/subpath builds, 70 desktop/mobile Chromium subpath and 35 root Chromium executions passed. CI/WebKit, real-device download and storage limits remain unverified. The tests do not claim that separately imported links reconnect or that a multi-part full-library backup exists.
+
+
+## Production CSP checkpoint
+
+Playwright confirms that production HTML loads, an injected inline script is blocked and an external fetch is blocked; normal theme, offline shell, service-worker update and single-note backup scenarios passed in targeted desktop/mobile Chromium. `npm run dev` served the Vite refresh scripts without the production policy. Node 26 lint/typecheck, 102 unit/component tests, root/subpath builds, 72 desktop/mobile Chromium subpath and 36 root Chromium browser executions passed. WebKit CI remains to be verified. This policy allows same-origin scripts and inline styles, cannot provide frame-ancestors in a meta tag, and is not a replacement for a security review or same-origin isolation.

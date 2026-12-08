@@ -103,3 +103,7 @@ A collection rename is a transaction over existing per-note labels, including tr
 ## 019 — Single-note backup as a bounded recovery aid
 
 An editor-initiated export first freezes interaction and flushes its draft, then reads one note, body, versions and attachment bytes in a single IndexedDB transaction. It emits the existing strictly validated v8 format, subject to the same 25 MB cap and no silent attachment omission. This is not a full backup: excluded linked notes are absent and links may not reconnect across independent copy imports. The full-backup reminder is not reset by a single-note download. A per-note file is not a streaming/multipart full-library recovery solution.
+
+## 020 — Production meta content security policy
+
+Static GitHub Pages cannot set custom response headers, so the production Vite build injects a meta CSP before the theme script and derives its SHA-256 hash from the exact inline script. Same-origin scripts, styles, fonts, connections and workers remain available; styles permit inline declarations for the existing editor/UI, and data/blob images and blob workers are allowed. Objects, frames, external form actions and base URLs are blocked. Development builds intentionally omit the policy for Vite's injected development client. This does not isolate other sites on the same GitHub Pages origin, prevent all injection, or implement HTTP-only directives such as frame-ancestors.
