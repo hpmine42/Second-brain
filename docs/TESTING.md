@@ -111,4 +111,9 @@ The `e2e/accessibility.spec.ts` suite uses axe-core WCAG 2.0/2.1 A and AA plus 2
 
 ## Related-note suggestions checkpoint
 
-Unit tests cover shared metadata, case-insensitive matching, ranking, limits and excluding trash, self and already linked notes. A browser test confirms the suggestion appears, explains the match, opens after saving the source, and creates no backlink; Node 26 lint/typecheck, 92 unit/component tests, root/subpath builds, 62 desktop/mobile Chromium subpath and 31 root Chromium executions passed locally. CI/WebKit and performance on large real libraries are pending.
+Unit tests cover shared metadata, case-insensitive matching, ranking, limits and excluding trash, self and already linked notes. A browser test confirms the suggestion appears, explains the match, opens after saving the source, and creates no backlink; Node 26 lint/typecheck, 92 unit/component tests, root/subpath builds, 62 desktop/mobile Chromium subpath and 31 root Chromium executions passed locally. GitHub Actions push run 48105186452 and PR run 48105203785 passed the Chromium/WebKit matrix and root Chromium at a7b6c86. Performance on large real libraries remains unverified.
+
+
+## Global tag rename checkpoint
+
+Repository tests cover active and trashed notes, case-only rename, destination collisions, exact membership conflict, concurrent content edits and rollback after a simulated write failure. A component test confirms storage failure leaves the dialog open and tags intact. A browser test checks confirmation/cancellation, duplicate merging and cross-tab live updates on desktop/mobile Chromium. Node 26 lint/typecheck, 95 unit/component tests, root/subpath builds, 64 desktop/mobile Chromium subpath and 32 root Chromium executions passed. Large-library performance, physical-device use and CI/WebKit remain to be verified.

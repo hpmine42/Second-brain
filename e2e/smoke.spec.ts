@@ -720,3 +720,34 @@ test('related notes use shared labels and safely open without creating a link', 
   await links.getByRole('button', { name: 'Related source', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Note title' })).toHaveValue('Related source');
 });
+
+test('bulk tag rename confirms, merges duplicates and updates another tab', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Create note' }).click();
+  await page.getByRole('textbox', { name: 'Note title' }).fill('Tag rename note');
+  const tags = page.getByRole('region', { name: 'Note tags' });
+  await tags.getByLabel('Tag name').fill('Old tag');
+  await tags.getByRole('button', { name: 'Add tag' }).click();
+  await expect(tags.getByRole('button', { name: 'Remove tag Old tag' })).toBeVisible();
+  await tags.getByLabel('Tag name').fill('New tag');
+  await tags.getByRole('button', { name: 'Add tag' }).click();
+  await expect(tags.getByRole('button', { name: 'Remove tag New tag' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Note save status' })).toHaveText('Saved locally');
+  const other = await context.newPage();
+  await other.goto('./');
+  await other.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).click();
+  const manager = other.getByRole('region', { name: 'Manage tags' });
+  await manager.getByLabel('Tag to rename').selectOption({ label: 'Old tag (1 note)' });
+  await manager.getByLabel('New tag name').fill('New tag');
+  await manager.getByRole('button', { name: 'Rename tag…' }).click();
+  const dialog = other.getByRole('dialog', { name: 'Rename this tag?' });
+  await expect(dialog).toContainText('1 active or trashed notes');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(tags.getByRole('button', { name: 'Remove tag Old tag' })).toBeVisible();
+  await manager.getByRole('button', { name: 'Rename tag…' }).click();
+  await dialog.getByRole('button', { name: 'Rename tag', exact: true }).click();
+  await expect(manager.getByRole('status')).toContainText('Renamed the tag on 1 note.');
+  await expect(tags.getByRole('button', { name: 'Remove tag Old tag' })).toHaveCount(0);
+  await expect(tags.getByRole('button', { name: 'Remove tag New tag' })).toHaveCount(1);
+  await other.close();
+});

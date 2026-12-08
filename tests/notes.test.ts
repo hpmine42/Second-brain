@@ -174,6 +174,35 @@ describe('notes repository', () => {
     await notes.setCollection(note.id, null);
     expect((await notes.get(note.id))?.note.collection).toBeUndefined();
   });
+  it('renames tags atomically across active and trashed notes without overwriting edits', async () => {
+    const first = await notes.create('First');
+    const second = await notes.create('Second');
+    await notes.addTag(first.id, 'Old');
+    await notes.addTag(first.id, 'New');
+    await notes.addTag(second.id, 'old');
+    await notes.trash(second.id, second.rev);
+    expect((await notes.tagCounts()).find(tag => tag.key === 'old')?.noteIds.length).toBe(2);
+    await expect(notes.renameTag('Old', 'New', [first.id])).rejects.toThrow('tag list changed');
+    await expect(notes.renameTag('Old', 'New', [first.id, crypto.randomUUID()])).rejects.toThrow('tag list changed');
+    await Promise.all([notes.renameTag('Old', 'New', [first.id, second.id]), notes.save(first.id, first.rev, 'Edited', { type: 'doc' }, 'text')]);
+    expect((await notes.get(first.id))?.note.tags).toEqual(['New']);
+    expect((await notes.get(first.id))?.note.title).toBe('Edited');
+    expect((await notes.get(second.id))?.note.tags).toEqual(['New']);
+    expect((await notes.tagCounts()).find(tag => tag.key === 'new')?.noteIds.length).toBe(2);
+    await notes.renameTag('new', 'NEW', [first.id, second.id]);
+    expect((await notes.get(first.id))?.note.tags).toEqual(['NEW']);
+  });
+  it('rolls back every note if a bulk tag write fails', async () => {
+    const one = await notes.create('One'); const two = await notes.create('Two');
+    await notes.addTag(one.id, 'Old'); await notes.addTag(two.id, 'Old');
+    const put = db.notes.put.bind(db.notes); let calls = 0;
+    const original = db.notes.put;
+    db.notes.put = ((...args: Parameters<typeof db.notes.put>) => ++calls === 2 ? Promise.reject(new Error('quota')) : put(...args)) as typeof db.notes.put;
+    try { await expect(notes.renameTag('Old', 'New', [one.id, two.id])).rejects.toThrow(); }
+    finally { db.notes.put = original; }
+    expect((await notes.get(one.id))?.note.tags).toEqual(['Old']);
+    expect((await notes.get(two.id))?.note.tags).toEqual(['Old']);
+  });
   it('rolls back snapshot and metadata when a document cannot be cloned', async () => {
     const note = await notes.create();
     await expect(notes.save(note.id, note.rev, 'Bad', { callback: () => 1 }, 'bad')).rejects.toThrow();

@@ -13,7 +13,7 @@
 - [ ] M2 — **in progress:** visual identity, accessible primitives, responsive shell and design review.
 - [ ] M3 — **partially implemented:** versioned IndexedDB schema, repositories, migration and durability tests.
 - [ ] M4 — **in progress:** reliable notes, rich editor, autosave, basic attachments, limited Markdown and trash.
-- [ ] M5 — **partial:** favorites, pins, per-note tags and basic single-label collections with filters; global tag/collection management and bulk organization remain.
+- [ ] M5 — **partial:** favorites, pins, per-note tags and basic single-label collections with filters; collection management and broader bulk organization remain.
 - [ ] M6 — **partial:** explicit note-to-note links, backlinks and a bounded graph; inline links, richer related notes and graph refinement remain.
 - [ ] M7 — **partial:** search, capture, inbox filter and daily notes; a dashboard remains.
 - [ ] M8 — **partially implemented early for safety:** history, backups, validated imports, recovery and conflict handling.
@@ -121,3 +121,7 @@ Playwright now runs axe-core WCAG 2.0/2.1 A and AA and 2.2 AA automated rules ac
 ## Related-note suggestions checkpoint
 
 The Linked notes panel shows up to five active notes sharing tags or a collection, excluding the current note and existing links/backlinks. Suggestions are ranked by number of shared labels, then recent content update, and list the matching labels; selecting one flushes the open editor before navigation. They are derived locally and never create links or change notes. No semantic ranking, inline links, graph expansion or large-library performance guarantee is implemented; M6 remains incomplete.
+
+## Global tag rename checkpoint
+
+Settings can rename a tag across active and trashed notes after a confirmation showing the names and affected note count. The action snapshots the affected note IDs, checks them again in the write transaction, merges duplicate destination labels and preserves concurrent content revisions; failures roll back all notes. If membership changed, cancel and reopen the dialog to review the new selection. Tag metadata is not stored in content history, so verify a backup before bulk changes. Bulk deletion, independent tag entities and global collection management are not implemented; M5 remains incomplete.

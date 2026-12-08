@@ -91,3 +91,7 @@ A collection is an optional normalized label attached to a note, rather than an 
 ## 016 — In-app backup reminder
 
 A seven-day reminder is calculated from the locally recorded download-start timestamp and all saved/trash notes, not a claim of a completed or current backup. A missing, invalid or future timestamp triggers a reminder. The user can dismiss it for the current view and the settings action uses guarded navigation, flushing the active editor. No timer runs while the app is closed and no notification, automatic export or cross-device coordination is implied.
+
+## 017 — Confirmed atomic tag rename
+
+Global tag rename scans active and trashed note labels and captures the exact affected note IDs on opening confirmation. The transaction checks that membership still matches the preview, then updates all affected records atomically and merges destination duplicates without changing content revisions. If the library changes before confirmation the user must cancel and reopen to review; storage failure rolls back. Tag labels are still per-note metadata rather than independent entities and are not in version history.

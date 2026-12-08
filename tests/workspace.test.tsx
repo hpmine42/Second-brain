@@ -425,4 +425,24 @@ describe('workspace', () => {
     expect(screen.queryByRole('complementary', { name: 'Backup reminder' })).toBeNull();
   });
 
+  it('keeps tags intact and the confirmation open when a bulk rename fails', async () => {
+    const note = await notes.create('Safe tag');
+    await notes.addTag(note.id, 'Old');
+    const failure = vi.spyOn(notes, 'renameTag').mockRejectedValueOnce(new Error('storage failed'));
+    try {
+      render(<App />);
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Settings' }));
+      const manager = await screen.findByRole('region', { name: 'Manage tags' });
+      const select = await within(manager).findByLabelText('Tag to rename');
+      fireEvent.change(select, { target: { value: 'old' } });
+      fireEvent.change(within(manager).getByLabelText('New tag name'), { target: { value: 'New' } });
+      fireEvent.click(within(manager).getByRole('button', { name: 'Rename tag…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Rename this tag?' });
+      expect(dialog.textContent).toContain('“Old” to “New”');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Rename tag' }));
+      expect(await within(dialog).findByRole('alert')).toBeDefined();
+      expect((await notes.get(note.id))?.note.tags).toEqual(['Old']);
+    } finally { failure.mockRestore(); }
+  });
+
 });
