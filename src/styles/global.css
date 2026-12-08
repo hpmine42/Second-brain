@@ -56,3 +56,5 @@
 .tutorial { position:sticky; top:0; z-index:8; }
 .more-controls { width:100%; } .more-controls summary { display:inline-flex; align-items:center; gap:6px; min-height:40px; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; } .more-controls summary::before { content:'+'; font-size:17px; } .more-controls[open] summary::before { content:'−'; } .more-controls-content { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:4px 0 8px; }
 .workspace[data-tutorial='backup'] .backup-settings { box-shadow:inset 3px 0 var(--accent); padding-left:14px; }
+/* Long German headings must wrap even in WebKit on narrow screens. */
+.graph-page h1 { overflow-wrap:anywhere; }
