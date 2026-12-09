@@ -26,7 +26,7 @@ export function GraphPage({ onOpen }: { onOpen: (id: string) => void }) {
     const target = index.get(id);
     return target === undefined ? [] : [{ source: i, target, id: `${note.id}-${id}` }];
   }));
-  return <section className="graph-page"><div className="section-eyebrow">DEINE NOTIZEN</div><h1>Notizverbindungen</h1><p>Verbindungen zwischen aktiven Notizen. Das Diagramm zeigt die Verbindungen auf dieser Seite; die Liste zeigt auch weitere Ziele.</p>
+  return <section className="graph-page"><h1>Notizverbindungen</h1><p>Verbindungen zwischen aktiven Notizen. Das Diagramm zeigt die Verbindungen auf dieser Seite; die Liste zeigt auch weitere Ziele.</p>
     <label htmlFor="graph-filter">Nach Titel oder Auszug filtern</label><input id="graph-filter" type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="Verbindungen filtern…"/>
     <p role="status">{matches.length ? `Zeige ${current * LIMIT + 1}–${current * LIMIT + visible.length} von ${matches.length} passenden Notizen` : 'Keine passenden aktiven Notizen'}{matches.length > LIMIT ? ' · 60 Notizen pro Seite' : ''}.</p>
     {pages > 1 && <nav className="graph-pagination" aria-label="Seiten der Verbindungen"><button type="button" className="button secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>Vorherige Seite</button><span>Seite {current + 1} von {pages}</span><button type="button" className="button secondary" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>Nächste Seite</button></nav>}
