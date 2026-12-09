@@ -83,10 +83,10 @@ export function SearchPage({ onOpen, autoFocus = true }: { onOpen: (id: string) 
     return () => { cancelled = true; };
   }, [list]);
   function changeQuery(value: string) { currentQuery.current = value; setQuery(value); sendQuery(); }
-  return <section className="search-page"><div className="section-eyebrow">DEINE NOTIZEN</div><h1>Suche</h1><p className="section-intro">Finde deine Gedanken wieder.</p>
+  return <section className="search-page"><h1>Suche</h1>
     <label className="search-field"><Search size={20} aria-hidden="true"/><span className="sr-only">Notizen durchsuchen</span><input ref={inputRef} type="search" value={query} onChange={event => changeQuery(event.target.value)} placeholder="Notizen durchsuchen…" /></label>
     <div className="search-meta" role="status">{error ? 'Suche möglicherweise unvollständig' : progress.working ? `Suche wird vorbereitet · ${progress.loaded} von ${progress.total} Notizen` : query.trim() ? `${hits.length} ${hits.length === 1 ? 'Ergebnis' : 'Ergebnisse'}${hits.length === 100 ? ' (erste 100)' : ''}` : 'Titel, Text, Tags und Sammlungen durchsuchen'}</div>
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {!query.trim() ? <div className="search-empty"><h2>Finde deine Notizen.</h2><p>Die Suche läuft nur auf diesem Gerät. Gib ein Wort ein.</p></div> : hits.length === 0 && !progress.working && !error ? <div className="search-empty"><h2>Keine Notizen gefunden.</h2><p>Versuche ein anderes Wort.</p></div> : <div className="search-results">{hits.map(hit => <button className="search-result" key={hit.id} onClick={() => onOpen(hit.id)}><strong>{hit.title}</strong><span>{hit.snippet || 'Kein weiterer Text'}</span><time>{new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(hit.updatedAt)}</time></button>)}</div>}
+    {!query.trim() ? <div className="search-empty"><p>Die Suche läuft nur auf diesem Gerät.</p></div> : hits.length === 0 && !progress.working && !error ? <div className="search-empty"><h2>Keine Notizen gefunden.</h2><p>Versuche ein anderes Wort.</p></div> : <div className="search-results">{hits.map(hit => <button className="search-result" key={hit.id} onClick={() => onOpen(hit.id)}><strong>{hit.title}</strong><span>{hit.snippet || 'Kein weiterer Text'}</span><time>{new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(hit.updatedAt)}</time></button>)}</div>}
   </section>;
 }

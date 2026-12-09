@@ -11,3 +11,7 @@ Chromium screenshots of synthetic content at 390px and 1440px were reviewed in l
 ## Workspace redesign
 
 The workspace uses a restrained paper-and-ink palette, a compact sans-serif interface and serif writing surfaces. Navigation and note-list hierarchy are quieter; controls are grouped consistently rather than decorated with gradients or illustrations. The note title, formatting and writing area now come first. The “Notizdetails” link leads to organization, attachments and connections below the text; note export and backup are behind a clearly labelled disclosure with their existing safety information retained. The guide reflects the new location. Light and dark modes and phone, tablet and desktop layouts remain supported. Local Chromium screenshots were reviewed; browser emulation and automated checks are not a substitute for real devices or assistive-technology review.
+
+## Workbench revision
+
+The current interface moves away from the earlier editorial treatment: neutral surfaces, compact sans-serif typography, a restrained blue functional accent and straightforward empty-state copy. The note list, editor, settings and mobile navigation use the same utilitarian visual language. Light and dark layouts were reviewed in Chromium at phone, tablet and desktop widths; real devices and assistive technologies remain to be checked. The prior editorial sections above are historical design notes, not the current direction.

@@ -20,7 +20,7 @@ export function SettingsPage({ onStartTutorial, theme, onTheme, settings, instal
     try { await requestPersistence(); setStorage(await storageDetails()); } catch { setError('Dauerhafter Speicher konnte nicht angefragt werden.'); }
   }
   function format(bytes: number | undefined) { return bytes === undefined ? 'Nicht verfügbar' : new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024) + ' MB'; }
-  return <section className="settings-page"><div className="section-eyebrow">DEINE EINSTELLUNGEN</div><h1>Einstellungen</h1><p className="section-intro">Passe die App an dich an.</p>
+  return <section className="settings-page"><h1>Einstellungen</h1>
     {error && <p className="error-banner" role="alert">{error}</p>}
     <div className="settings-group tutorial-setting"><h2>Anleitung</h2><p>Lerne die wichtigsten Funktionen kennen.</p><button type="button" className="button secondary" onClick={onStartTutorial}>Anleitung starten</button></div>
     <div className="settings-group"><h2>Darstellung</h2><div className="setting-row"><span><label htmlFor="theme-setting"><strong>Design</strong></label><small>Wähle ein helles oder dunkles Design.</small></span><select id="theme-setting" value={theme} onChange={event => { const value = themes.find(item => item === event.target.value); if (value) { applyTheme(value); onTheme(value); } }}><option value="system">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div></div>

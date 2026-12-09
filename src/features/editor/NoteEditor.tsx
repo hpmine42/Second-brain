@@ -201,7 +201,7 @@ export const NoteEditor = forwardRef<EditorHandle, Props>(function NoteEditor({ 
         <button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>Zeile hinzufügen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Zeile löschen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>Spalte hinzufügen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>Spalte löschen</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Kopfzeile umschalten</button><button onMouseDown={event => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>Tabelle löschen</button>
       </div>}
       <div onBlur={() => void controller.flush()}><EditorContent editor={editor}/></div>
-      <div className="note-details" id="note-details"><div className="note-details-heading"><span>NOTIZDETAILS</span><h2>Ordnen &amp; ergänzen</h2></div>
+      <div className="note-details" id="note-details"><div className="note-details-heading"><h2>Ordnen &amp; ergänzen</h2></div>
       <CollectionEditor noteId={record.note.id} collection={collection} runGuarded={runGuarded}/>
       <TagEditor noteId={record.note.id} tags={tags} runGuarded={runGuarded}/>
       <Attachments noteId={record.note.id} runGuarded={runGuarded}/>
